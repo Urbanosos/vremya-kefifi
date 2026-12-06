@@ -87,6 +87,7 @@ window.Game = (function () {
   // ---------------- run state ----------------
   function start() {
     timers.length = 0;
+    Sfx.stopLoops();
     G = {
       step: 'intro', mood: CFG.mood.start, hasKey: false, keyTaken: false, wardrobeOpen: false, candle: false, candleOut: false,
       tvBroken: false, tvOn: 0, won: 0, lost: 0, screamers: 0, ending: null, done: {},
@@ -129,6 +130,7 @@ window.Game = (function () {
 
   function toMenu() {
     scene = 'menu'; G = null; cutscene = null; timers.length = 0;
+    Sfx.stopLoops();
     Player.setEnabled(false);
     ['hud', 'pause', 'ending', 'mg', 'dialog', 'screamer', 'hideOverlay', 'chaseVignette'].forEach(id => $(id).classList.add('hidden'));
     $('start').classList.remove('hidden');
@@ -293,7 +295,7 @@ window.Game = (function () {
     G.chases++;
     event('chase_start');
     Kefifi.setDancing(false); Kefifi.setFace('angry'); Kefifi.walkTo(Kefifi.st.x, Kefifi.st.z);
-    Sfx.music('chase'); Sfx.bad();
+    Sfx.music(Sfx.has('chase') ? null : 'chase'); Sfx.bad(); // the recorded chase sound replaces the synth music
     $('chaseVignette').classList.remove('hidden');
     later(0, () => {
       if (!G || !G.chase || G.ending) return;
@@ -557,7 +559,8 @@ window.Game = (function () {
       { do: () => {
         $('fadeText').textContent = ''; setLight('fire');
         Player.st.x = -0.9; Player.st.z = 0.3; Player.st.yaw = -Math.PI * 0.6; Player.st.pitch = 0.1;
-        Kefifi.place(0.0, 0.5); Kefifi.setDancing(false); fadeTo(0); $('smoke').style.opacity = 0.75; Sfx.fire(); Sfx.alarm();
+        Kefifi.place(0.0, 0.5); Kefifi.setDancing(false); fadeTo(0); $('smoke').style.opacity = 0.75; Sfx.alarm();
+        if (Sfx.has('fire')) Sfx.loopClip('fire', CFG.sound.fire); else Sfx.fire();
       }, wait: 1.5 },
       { do: () => Dialog.say([
         { who: 'kefifi', face: 'angry', text: 'ПОЖАР! Я же просила задуть свечу!!!' },
@@ -702,6 +705,15 @@ window.Game = (function () {
     // idle face follows the mood bar: joy when very pleased, main emotion normally, a bit angry when unhappy
     const face = G.mood >= CFG.kefifi.happyAt ? 'happy' : G.mood < CFG.kefifi.angryBelow ? 'angry' : 'normal';
     if (Kefifi.st.face !== face && calm) Kefifi.setFace(face);
+    // the recorded chase sound loops for the whole chase (hiding and resting included) and stops when it ends
+    const chaseSnd = scene === 'play' && !!G.chase && !G.caught && !G.ending;
+    if (chaseSnd !== !!G.chaseSnd) { if (chaseSnd) Sfx.loopClip('chase', CFG.sound.chase); else Sfx.stopLoop('chase'); G.chaseSnd = chaseSnd; }
+    // the recorded "angry" sound: once each time the mood falls into the angry zone
+    if (scene === 'play') {
+      const angryNow = G.mood < CFG.kefifi.angryBelow;
+      if (angryNow && !G.wasAngry) { Sfx.clip('angry', CFG.sound.angry); event('angry_sound', { mood: Math.round(G.mood) }); }
+      G.wasAngry = angryNow;
+    }
     // very pleased and standing still: she dances like in the video
     const dance = calm && scene === 'play' && !Mini.active() && !Kefifi.walking() && G.mood >= CFG.danceIdleAt;
     if (dance !== Kefifi.st.dancing) Kefifi.setDancing(dance);

@@ -12,11 +12,13 @@ window.Mini = (function () {
     el.innerHTML = ''; el.className = 'mg-' + name; el.classList.remove('hidden');
     game = { dance: Dance, cook: Cook, letters: Letters }[name];
     game.start();
+    if (name === 'letters') Sfx.loopClip('letters', CFG.sound.lettersLoop);
     Game.event('mini_start', { name });
   }
 
   function finish(win, info) {
     const g = game; game = null;
+    Sfx.stopLoop('letters');
     const card = document.createElement('div');
     card.className = 'mg-result ' + (win ? 'win' : 'lose');
     card.innerHTML = `<div>${win ? 'Получилось!' : 'Не получилось…'}</div><small>${info || ''}</small>`;

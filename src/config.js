@@ -46,6 +46,14 @@ window.CFG = {
     grid: 12,           // letters on the board
   },
 
+  // recorded sounds (assets/sound): 0..1 loudness
+  sound: {
+    lettersLoop: 0.7,   // plays in a loop the whole letters game
+    angry: 1.0,         // plays once when her face turns angry (mood falls below kefifi.angryBelow)
+    chase: 0.8,         // plays in a loop while she chases you (instead of the synth chase music)
+    fire: 0.9,          // plays in a loop during the fire ending
+  },
+
   tv: { watchSeconds: 6 },
   chase: {
     startDelay: 2.5,    // seconds of warning before she starts running

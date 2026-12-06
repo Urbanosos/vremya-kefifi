@@ -37,8 +37,43 @@ window.Sfx = (function () {
     s.connect(f); f.connect(g); g.connect(master); s.start(t);
   }
 
+  // recorded clips from assets/sound/sounds.js, decoded once the audio is unlocked by a tap
+  const clips = {}, loops = {}, wantLoop = {};
+  function decodeClips() {
+    const src = window.KEFIFI_SND || {};
+    for (const name in src) {
+      if (clips[name] !== undefined) continue;
+      clips[name] = null;
+      const bin = atob(src[name]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const done = buf => { clips[name] = buf; if (wantLoop[name] != null) { const v = wantLoop[name]; delete wantLoop[name]; S.loopClip(name, v); } };
+      try { const p = ctx.decodeAudioData(bytes.buffer, done, () => {}); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
+  }
+  function playBuf(buf, vol, loop) {
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf; s.loop = !!loop; g.gain.value = vol;
+    s.connect(g); g.connect(ctx.destination); s.start();
+    return { s, g };
+  }
+
   const S = {
-    unlock: ensure,
+    unlock() { const ok = ensure(); if (ok) decodeClips(); return ok; },
+    // one-shot recorded clip; silently skipped if it is not decoded yet
+    clip(name, vol) { if (!ctx || muted || !clips[name]) return; playBuf(clips[name], vol == null ? 1 : vol, false); },
+    loopClip(name, vol) {
+      if (!ctx || muted) return;
+      S.stopLoop(name);
+      if (!clips[name]) { wantLoop[name] = vol == null ? 1 : vol; return; } // starts as soon as it is decoded
+      loops[name] = playBuf(clips[name], vol == null ? 1 : vol, true);
+    },
+    stopLoop(name) {
+      delete wantLoop[name];
+      const l = loops[name]; if (!l) return; delete loops[name];
+      try { l.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); l.s.stop(ctx.currentTime + 0.3); } catch (e) {}
+    },
+    has(name) { return !!(window.KEFIFI_SND && window.KEFIFI_SND[name]); },
+    stopLoops() { for (const n in loops) S.stopLoop(n); for (const n in wantLoop) delete wantLoop[n]; },
     setMuted(m) { muted = m; },
     click() { tone(880, 0.06, 'triangle', 0.12); },
     talk() { tone(520 + Math.random() * 180, 0.05, 'triangle', 0.05); },
