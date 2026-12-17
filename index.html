@@ -68,6 +68,7 @@
       <p class="sub">Ты пришёл к Кэфифи с ночёвкой. Её родители уехали отдыхать.<br>Выполняй все её задания… иначе она погонится за тобой.</p>
       <div class="row"><div id="startBtn" class="btn big">Начать</div></div>
       <p class="small">Компьютер: WASD — идти, мышь — смотреть, E — действие.<br>Телефон: держи горизонтально, слева джойстик, справа смотреть и кнопка «Действие».</p>
+      <p id="offlineStatus" class="small" role="status" hidden></p>
       <p id="iosHint" class="small hint hidden">На iPhone: «Поделиться» → «На экран „Домой“», и игра откроется на весь экран.</p>
       <div class="endings"><b>Концовки</b><div id="endList"></div></div>
     </div>
@@ -114,5 +115,39 @@
 <script src="src/cats.js"></script>
 <script src="src/games.js"></script>
 <script src="src/main.js"></script>
+<script>
+  // Direct file launches already use local assets.
+  if (location.protocol !== 'file:') {
+    const status = document.getElementById('offlineStatus');
+    status.hidden = false;
+    const unavailable = () => {
+      status.textContent = 'Для игры без сети открой приложение с интернетом ещё раз.';
+    };
+    async function prepareOffline() {
+      status.textContent = 'Сохраняем игру на устройстве…';
+      const sw = navigator.serviceWorker;
+      if (!sw) {
+        status.textContent = 'Браузер не поддерживает автономную игру.';
+        return;
+      }
+      const reg = await sw.register('./sw.js', {scope: './', updateViaCache: 'none'});
+      const worker = reg.installing;
+      if (!reg.active && worker) {
+        const check = () => { if (worker.state === 'redundant') unavailable(); };
+        worker.addEventListener('statechange', check);
+        check();
+      }
+      const ready = await sw.ready;
+      const channel = new MessageChannel();
+      channel.port1.onmessage = event => {
+        channel.port1.close();
+        if (event.data) status.textContent = '✓ Можно играть без интернета';
+        else unavailable();
+      };
+      ready.active.postMessage('offline-status', [channel.port2]);
+    }
+    prepareOffline().catch(unavailable);
+  }
+</script>
 </body>
 </html>
