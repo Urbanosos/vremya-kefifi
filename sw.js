@@ -1,6 +1,6 @@
 // Change the release id whenever any shipped file changes. Publish sw.js last.
 const prefix = 'kefifi:' + self.registration.scope + ':';
-const release = prefix + '2026-12-17.1';
+const release = prefix + '1.1.0';
 const files = [
   'index.html', 'style.css', 'manifest.webmanifest', 'lib/three.min.js',
   'assets/start/kefifi.webp', 'assets/start/icon-48.png', 'assets/start/icon-180.png',
@@ -41,6 +41,10 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('message', event => {
+  if (event.data === 'apply-update') {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (event.data !== 'offline-status') return;
   event.waitUntil((async () => {
     const cache = await caches.open(release);

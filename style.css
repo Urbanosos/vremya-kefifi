@@ -296,3 +296,14 @@ body.touch .padbtn { width: 68px; height: 68px; }
   background:linear-gradient(90deg,transparent 9%,#b3294a 10% 16%,transparent 17% 45%,#b3294a 46% 52%,transparent 53% 80%,#b3294a 81% 87%,transparent 88%);
   clip-path:polygon(0 0,100% 14%,86% 100%,8% 87%); animation:cat-claw .38s ease-out both; }
 @keyframes cat-claw { from { opacity:0; transform:translate(25%,-25%) skew(-32deg); } to {opacity:.85;} }
+
+.startcard { position: relative; }
+#gameVersion { position: absolute; bottom: 7px; left: 12px; color: #774763; font-size: clamp(11px, 1.6vh, 15px);
+  font-weight: bold; padding: 2px 7px; border-radius: 12px; background: #fff9; }
+#updateLink { border: 0; background: none; color: #94355f; text-decoration: underline; font: inherit; cursor: pointer; }
+#updateNotice { margin: auto; color: var(--plum); padding: 24px; }
+#updateNotice::backdrop { background: #351631a6; }
+#updateNotice h2 { color: #97335f; font-size: clamp(20px, 4vh, 32px); }
+#updateNotice .btn { font-family: inherit; font-size: clamp(15px, 2.4vh, 20px); min-height: 44px; }
+#applyUpdate { background: linear-gradient(#da4d89, #b62464); }
+#laterUpdate { background: #fff; color: var(--plum); box-shadow: 0 4px 0 #c997b0; }

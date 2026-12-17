@@ -62,6 +62,7 @@
 
 <div id="start" class="screen">
   <div class="card startcard">
+    <span id="gameVersion">v1.1.0</span>
     <img id="startKef" src="assets/start/kefifi.webp" alt="Кэфифи машет рукой">
     <div class="startcol">
       <h1>Время Кэфифи</h1>
@@ -69,11 +70,21 @@
       <div class="row"><div id="startBtn" class="btn big">Начать</div></div>
       <p class="small">Компьютер: WASD — идти, мышь — смотреть, E — действие.<br>Телефон: держи горизонтально, слева джойстик, справа смотреть и кнопка «Действие».</p>
       <p id="offlineStatus" class="small" role="status" hidden></p>
+      <button id="updateLink" type="button" hidden>Доступно обновление</button>
       <p id="iosHint" class="small hint hidden">На iPhone: «Поделиться» → «На экран „Домой“», и игра откроется на весь экран.</p>
       <div class="endings"><b>Концовки</b><div id="endList"></div></div>
     </div>
   </div>
 </div>
+
+<dialog id="updateNotice" class="card" aria-labelledby="updateTitle">
+  <h2 id="updateTitle">✨ Доступно обновление!</h2>
+  <p>Новая версия игры уже загружена.</p>
+  <div class="row">
+    <button id="applyUpdate" type="button" class="btn">Обновить сейчас</button>
+    <button id="laterUpdate" type="button" class="btn">Позже</button>
+  </div>
+</dialog>
 
 <div id="pause" class="screen hidden">
   <div class="card">
@@ -123,6 +134,54 @@
     const unavailable = () => {
       status.textContent = 'Для игры без сети открой приложение с интернетом ещё раз.';
     };
+    function offerUpdates(sw, reg) {
+      const start = document.getElementById('start');
+      const notice = document.getElementById('updateNotice');
+      const link = document.getElementById('updateLink');
+      const apply = document.getElementById('applyUpdate');
+      let pending, applying = false;
+      function show() {
+        if (pending && !notice.open && !start.classList.contains('hidden')) notice.showModal();
+      }
+      function offer(worker) {
+        if (!worker || !reg.active || worker === pending) return;
+        pending = worker;
+        link.hidden = false;
+        show();
+      }
+      function watch() {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed') offer(reg.waiting);
+        });
+      }
+      // Never interrupt a round. Offer a deferred download on return to the menu.
+      new MutationObserver(show).observe(start, { attributes: true, attributeFilter: ['class'] });
+      link.onclick = show;
+      document.getElementById('laterUpdate').onclick = () => notice.close();
+      window.addEventListener('keydown', e => {
+        if (notice.open || e.target === link) e.stopImmediatePropagation();
+      }, true);
+      apply.onclick = () => {
+        if (!reg.waiting) return location.reload();
+        applying = true;
+        apply.textContent = 'Обновляем…';
+        apply.disabled = true;
+        reg.waiting.postMessage('apply-update');
+      };
+      sw.addEventListener('controllerchange', () => {
+        if (applying) location.reload();
+      });
+      reg.addEventListener('updatefound', watch);
+      watch();
+      offer(reg.waiting);
+      const check = () => {
+        if (navigator.onLine && !document.hidden && !reg.installing) reg.update().catch(() => {});
+      };
+      window.addEventListener('online', check);
+      document.addEventListener('visibilitychange', check);
+    }
     async function prepareOffline() {
       status.textContent = 'Сохраняем игру на устройстве…';
       const sw = navigator.serviceWorker;
@@ -131,6 +190,7 @@
         return;
       }
       const reg = await sw.register('./sw.js', {scope: './', updateViaCache: 'none'});
+      offerUpdates(sw, reg);
       const worker = reg.installing;
       if (!reg.active && worker) {
         const check = () => { if (worker.state === 'redundant') unavailable(); };
