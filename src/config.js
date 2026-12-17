@@ -1,5 +1,7 @@
 // All balance numbers live here (AGENTS.md rule 5). Distances in metres, time in game seconds.
 window.CFG = {
+  lighting: { transition: 2.4, shimmer: 4.2, secondWave: 7.6, doorRate: 7 },
+  motion: { idle: 4, walk: 1, run: 2/3, dance: 25/6, blend: 0.28, previewRates: [0.5, 1, 1.5] },
   room: { w: 4.0, d: 3.4, h: 2.7 },          // room size: x from -w/2 to w/2, z from -d/2 to d/2
   player: {
     eye: 1.45,          // camera height
@@ -11,9 +13,9 @@ window.CFG = {
   },
   house: { minX: -6.0, maxX: 6.1, minZ: -1.7, maxZ: 8.4 },  // outer bounds of the flat
   // where Kefifi waits for each task
-  spots: { dance: { x: 0.25, z: -0.35 }, cook: { x: -4.6, z: 4.4 }, tv: { x: 0.8, z: 7.3 }, candle: { x: -0.3, z: -0.05 } },
+  spots: { dance: { x: 0.25, z: -0.35 }, cook: { x: -4.6, z: 4.4 }, cats: { x: -1.84, z: 4.42 }, tv: { x: 0.8, z: 7.3 }, candle: { x: -0.3, z: -0.05 } },
   interact: { dist: 2.1, angleDeg: 28 },     // how close and how straight you must look to use something
-  kefifi: { x: 0.25, z: -0.35, height: 1.5, happyAt: 75, angryBelow: 35 }, // where she stands, how tall, mood thresholds for her face
+  kefifi: { x: 0.25, z: -0.35, height: 1.5, walkSpeed: 1.2, turnRate: 7, hopSeconds: 0.5, hopHeight: 0.18, happyAt: 75, angryBelow: 35 }, // where she stands, how tall, mood thresholds for her face
 
   mood: {
     start: 70,          // 0..100
@@ -26,6 +28,7 @@ window.CFG = {
 
   dance: {
     bpm: 100,
+    beatsPerLoop: 7,
     notes: 24,          // arrows in one song
     travel: 1.7,        // seconds an arrow flies to the target line
     perfect: 0.13,      // hit window, seconds
@@ -33,6 +36,10 @@ window.CFG = {
     winShare: 0.6,      // share of hits needed to win
   },
 
+  cats: {
+    count: 15, misses: 5, seconds: 30, visible: 3, reaction: .68, botDelay: .61,
+    depart: 1.48, scratch: 1.18, stride: 10, breathe: 3, wag: 2.8, cycle: 21,
+  },
   cook: {
     burgers: [4, 5, 6], // layers in each order (buns included)
     timePerBurger: 25,

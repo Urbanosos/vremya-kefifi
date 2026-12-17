@@ -1,0 +1,10 @@
+# [Poly Haven, CC0](https://polyhaven.com/license)
+
+- boards — [wood_floor](https://polyhaven.com/a/wood_floor)
+- floor — [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet)
+- oak — [oak_veneer_01](https://polyhaven.com/a/oak_veneer_01)
+- wall — [white_plaster_02](https://polyhaven.com/a/white_plaster_02)
+- tile — [marble_tiles](https://polyhaven.com/a/marble_tiles)
+- stone — [marble_01](https://polyhaven.com/a/marble_01)
+- cloth — [denim_fabric_04](https://polyhaven.com/a/denim_fabric_04)
+- damask — [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric)

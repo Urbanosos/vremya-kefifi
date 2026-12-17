@@ -75,6 +75,11 @@ window.Sfx = (function () {
     has(name) { return !!(window.KEFIFI_SND && window.KEFIFI_SND[name]); },
     stopLoops() { for (const n in loops) S.stopLoop(n); for (const n in wantLoop) delete wantLoop[n]; },
     setMuted(m) { muted = m; },
+    purr() {
+      for(let i=0;i<9;i++) tone(104+i*3,.068,'triangle',.13,i*.047,83);
+      tone(490,.19,'sine',.065,0,710);
+    },
+    scratch() { for(let i=0;i<3;i++) noise(.13,.21,i*.073,2200,'highpass'); },
     click() { tone(880, 0.06, 'triangle', 0.12); },
     talk() { tone(520 + Math.random() * 180, 0.05, 'triangle', 0.05); },
     good() { tone(660, 0.08, 'triangle', 0.18); tone(990, 0.1, 'triangle', 0.15, 0.06); },

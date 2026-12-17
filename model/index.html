@@ -1,0 +1,122 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Кэфифи · 360°</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#422c50;font:15px system-ui;background:radial-gradient(ellipse at 42% 34%,#fffcf4,#fcebf0 48%,#e4e0fa);overflow:hidden}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,footer{position:fixed;left:4vw;pointer-events:none}header{top:5vh}b{font-size:clamp(23px,4vw,48px);letter-spacing:-.05em;display:block}small{font-weight:700;color:#9d4879;letter-spacing:.15em}
+footer{bottom:4vh}nav,aside{display:flex;position:fixed;padding:5px;border:1px solid white;background:#ffffffa8;border-radius:26px;gap:3px;box-shadow:0 6px 24px #75436112}
+nav{bottom:3vh;left:50%;transform:translateX(-50%)}aside{right:4vw;top:50%;transform:translateY(-50%);flex-direction:column}
+button{color:inherit;border:0;background:transparent;border-radius:20px;cursor:pointer;font:600 14px system-ui;white-space:nowrap;min-width:40px;padding:10px 15px}
+button:hover,button.on{color:white;background:#9c4a81}aside button{font-size:19px;padding:7px}
+@media(max-width:1100px){footer{display:none}}@media(max-width:600px){header{top:2vh}aside{right:2vw}button{padding:9px;font-size:12px}nav{bottom:2vh}}
+@media(max-height:500px){nav{left:2vw;transform:none;flex-direction:column}header{top:2vh;left:2vw}small{display:none}}
+
+section{position:fixed;bottom:3vh;left:50%;transform:translateX(-50%);border-radius:26px;background:#ffffffdf;box-shadow:0 6px 24px #75436112;border:1px solid white;padding:5px;display:flex;align-items:center}
+section button{padding:10px 13px}#pause{margin-left:6px;border-left:1px solid #e3c9df;border-radius:0;color:#9c4a81}#pause:hover{background:#ffedf6}
+#rate{color:#88376a;background:#ffe5f3;min-width:60px}nav{bottom:auto;top:3vh}
+@media(min-width:601px) and (max-width:950px){header{top:12vh}}
+@media(max-width:600px){header{display:none}section button{padding:9px 7px;min-width:28px}#rate{min-width:42px}#pause{margin-left:0}}
+@media(max-height:500px){nav{bottom:4vh;top:auto}header{display:none}section{left:auto;right:2vw;transform:none;bottom:4vh;flex-direction:column;border-radius:18px}aside{right:18vw}section button{padding:6px 8px}#pause{margin:0;border:0}}
+@media(max-height:500px) and (max-width:720px){aside{right:21vw}}
+
+#faces{position:fixed;left:4vw;top:50%;transform:translateY(-50%);background:#ffffffda;border:1px solid white;padding:6px;border-radius:22px;display:flex;flex-direction:column;gap:3px;box-shadow:0 6px 24px #75436112}
+#faces button{text-align:left}
+#faces button:last-child{border-top:1px solid #efdfec;text-align:center;color:#8f386f}
+#faces button:last-child:hover{color:white}
+@media(max-width:850px) and (min-height:501px){
+ #faces{flex-direction:row;left:50%;top:auto;bottom:calc(3vh + 56px);transform:translateX(-50%);padding:4px;gap:0}
+ #faces button{padding:9px 7px;font-size:12px;min-width:0}
+ #faces button:last-child{border:0;background:#ffe5f3}
+ header{display:none}
+}
+@media(max-width:355px){#faces button,section button{padding:8px 5px;font-size:11px}}
+@media(max-height:500px){
+ #faces{left:2vw;top:4vh;transform:none;gap:0;padding:4px}
+ #faces button,nav button{padding:5px 10px;font-size:12px}
+ nav{gap:0;padding:4px}
+}
+@media(max-height:330px){#faces button,nav button{padding:4px 8px}}
+</style>
+<header><small>ВРЕМЯ КЭФИФИ　/　01</small><b>Кэфифи</b></header>
+<footer>Потяни, чтобы повернуть</footer>
+<nav><button>Анфас</button><button>Профиль</button><button>Спина</button><button>360°</button></nav>
+<aside><button title="Приблизить">+</button><button title="Отдалить">−</button><button title="Вернуть исходный вид">↺</button></aside>
+<div id="faces" role="group" aria-label="Эмоции"><button class="on">Обычная</button><button>Радость</button><button>Злость</button><button>Скример</button><button title="Лицо крупным планом">Лицо ＋</button></div>
+<section aria-label="Движения"><button class="on">Стоять</button><button>Идти</button><button>Бежать</button><button>Танцевать</button><button id="pause" aria-label="Пауза">Ⅱ</button><button id="rate" title="Скорость воспроизведения">1×</button></section>
+<script src="../src/config.js"></script><script src="motion.js"></script>
+<script src="../lib/three.min.js"></script><script src="kefifi.js"></script><script>
+const T=THREE,renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),canvas=renderer.domElement;
+document.body.append(canvas);renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000),girl=makeKefifi(T);
+const rig=rigKefifi(T,girl,CFG.motion);
+const modes=['idle','walk','run','dance'],controls=document.querySelectorAll('section button');
+let paused=false,rateIndex=1;
+function pause(value){
+ paused=value;controls[4].textContent=value?'▶':'Ⅱ';controls[4].setAttribute('aria-label',value?'Продолжить':'Пауза');
+}
+modes.forEach((mode,i)=>controls[i].onclick=()=>{
+ rig.play(mode);pause(false);
+ modes.forEach((_,k)=>controls[k].classList.toggle('on',i===k));
+});
+controls[4].onclick=()=>pause(!paused);
+controls[5].onclick=()=>{
+ rateIndex=(rateIndex+1)%CFG.motion.previewRates.length;
+ controls[5].textContent=String(CFG.motion.previewRates[rateIndex]).replace('.',',')+'×';
+};
+const faceButtons=document.querySelectorAll('#faces button');
+rig.expressions.forEach((name,i)=>{
+ faceButtons[i].setAttribute('aria-pressed',String(i===0));
+ faceButtons[i].onclick=()=>{
+  rig.setFace(name);
+  rig.expressions.forEach((_,k)=>{
+   faceButtons[k].classList.toggle('on',i===k);
+   faceButtons[k].setAttribute('aria-pressed',String(i===k));
+  });
+  draw();
+ };
+});
+faceButtons[4].onclick=()=>{
+ spin=false;yaw=0;pitch=.03;
+ if(zoom>1){scale(.01);return}
+ zoom=Math.min(3.8,Math.max(2.42,innerWidth/innerHeight*3.2));center=429;draw()
+};
+rig.advance(0);
+scene.add(girl,new T.HemisphereLight(0xfffaff,0xffeeee,1.66));
+function sun(color,power,x,y,z){const l=new T.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l)}
+sun(0xfff6e1,1.85,-5,9,6);sun(0xcbeaff,1.5,4,4,-5);sun(0xffebfe,.42,4,0,5);
+const shade=document.createElement('canvas');shade.width=shade.height=256;
+const ctx=shade.getContext('2d'),g=ctx.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#65154755');g.addColorStop(1,'#65154700');ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
+const shadow=new T.Mesh(new T.PlaneGeometry(390,260),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(shade),depthWrite:false,side:T.DoubleSide}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-3;scene.add(shadow);
+let yaw=0,pitch=.09,zoom=1,center=301,spin=false;
+const tabs=[...document.querySelectorAll('nav button')],buttons=document.querySelectorAll('aside button');
+function draw(){
+ const label=zoom>1?"Рост −":"Лицо ＋";
+ if(faceButtons[4].textContent!==label)faceButtons[4].textContent=label;
+ const stacked=innerWidth<=850&&innerHeight>500;
+ let h=Math.max(innerHeight<501?760:710/(.94-(stacked?184:118)/innerHeight),510*innerHeight/innerWidth)/zoom,w=h*innerWidth/innerHeight;
+ const focus=center-(stacked?27*h/innerHeight:0);
+ Object.assign(cam,{left:-w/2,right:w/2,top:h/2,bottom:-h/2});cam.updateProjectionMatrix();
+ cam.position.set(0,focus+1800*Math.sin(pitch),1800*Math.cos(pitch));cam.lookAt(0,focus,0);girl.rotation.y=yaw;
+ renderer.render(scene,cam);tabs.forEach((b,i)=>b.classList.toggle('on',spin?i===3:i<3&&Math.abs(yaw-i*Math.PI/2)<.01))
+}
+function resize(){renderer.setSize(innerWidth,innerHeight);draw()}onresize=resize;resize();
+function scale(k){zoom=Math.min(3.8,Math.max(1,zoom*k));center=301+155*(1-1/zoom);draw()}
+buttons[0].onclick=()=>scale(1.3);buttons[1].onclick=()=>scale(1/1.3);
+buttons[2].onclick=()=>{yaw=0;pitch=.09;spin=false;scale(.01)};
+tabs.forEach((b,i)=>b.onclick=()=>{if(i===3)spin=!spin;else{spin=false;yaw=i*Math.PI/2;pitch=.09}draw()});
+canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.002))};
+const fingers=new Map(),dist=()=>{let [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);spin=false;draw()};
+canvas.onlostpointercapture=e=>fingers.delete(e.pointerId);
+canvas.onpointermove=e=>{let old=fingers.get(e.pointerId);if(!old)return;let multi=fingers.size===2,d=multi&&dist();fingers.set(e.pointerId,e);if(multi&&d)return scale(dist()/d);
+ yaw+=(e.x-old.x)*.011;
+ if(zoom>1)center=T.MathUtils.clamp(center+(e.y-old.y)*764/innerHeight/zoom,40,590);
+ else pitch=T.MathUtils.clamp(pitch+(e.y-old.y)*.006,-.7,1.25);draw()};
+let last=performance.now();
+requestAnimationFrame(function tick(t){
+ const dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t;
+ if(spin)yaw+=dt*.8;
+ if(!paused)rig.advance(dt*CFG.motion.previewRates[rateIndex]);
+ else if(rig.changing){rig.advanceFace(dt);draw()}
+ if(spin||!paused)draw();
+ requestAnimationFrame(tick)
+});
+</script></html>

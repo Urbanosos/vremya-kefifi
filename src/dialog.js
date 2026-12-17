@@ -1,8 +1,9 @@
 // Visual-novel style talk: Kefifi's big portrait over the room and a name plate with text.
-// Dialog.say(lines, done)  line = { who: 'kefifi'|'me'|'mom'|'narr', face: 'normal'|'happy'|'scream', text }
+// Dialog.say(lines, done)  line = { who: 'kefifi'|'me'|'mom'|'narr', face: 'normal'|'happy'|'angry'|'scream', text }
 // Dialog.ask(line, options, done)  options = [{ label, value }]
 window.Dialog = (function () {
   const NAMES = { kefifi: 'Кэфифи', me: 'Ты', mom: 'Мама Кэфифи', dad: 'Папа Кэфифи', narr: '' };
+  const portraits = {};
   let el, nameEl, textEl, portEl, choicesEl, nextEl;
   let queue = [], cur = null, shown = 0, done = null, options = null, wait = 0, open = false;
 
@@ -11,6 +12,12 @@ window.Dialog = (function () {
     nameEl = document.getElementById('dlgName');
     textEl = document.getElementById('dlgText');
     portEl = document.getElementById('dlgPortrait');
+    // Preload all expressions before the first change of line.
+    for (const face of ['normal', 'happy', 'angry']) {
+      const img = new Image();
+      img.src = 'assets/dialog/' + face + '.webp';
+      portraits[face] = img;
+    }
     choicesEl = document.getElementById('dlgChoices');
     nextEl = document.getElementById('dlgNext');
     el.addEventListener('click', e => { if (!e.target.closest('.choice')) advance(); });
@@ -35,10 +42,12 @@ window.Dialog = (function () {
     nameEl.textContent = NAMES[cur.who] || '';
     nameEl.style.display = NAMES[cur.who] ? 'block' : 'none';
     el.classList.toggle('narr', cur.who === 'narr');
+    el.classList.toggle('with-portrait', cur.who === 'kefifi');
     if (cur.who === 'kefifi') {
-      portEl.src = window.KEFIFI_IMG[cur.face || 'normal'];
+      const face = cur.face || 'normal';
+      portEl.src = portraits[face]?.src || window.KEFIFI_IMG[face];
       portEl.style.display = 'block';
-      Kefifi.setFace(cur.face === 'scream' ? 'scream' : cur.face || 'normal');
+      Kefifi.setFace(face);
     } else portEl.style.display = 'none';
     textEl.textContent = '';
     choicesEl.innerHTML = '';
@@ -113,5 +122,5 @@ window.Dialog = (function () {
     return false;
   }
 
-  return { init, say, ask, update, key, isOpen: () => open };
+  return { init, say, ask, update, key, isOpen: () => open, showsPortrait: () => open && cur?.who === 'kefifi' && !el.classList.contains('hidden') };
 })();

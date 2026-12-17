@@ -45,7 +45,30 @@ window.Nav = (function () {
     return pts;
   }
 
+  // The TV spot is beyond the sofa. Follow the aisle on its kitchen side
+  // and turn past the armrest, in reverse order when leaving for the bedroom.
+  function sofaPath(from, points, sofa, clearance) {
+    const tv = CFG.spots.tv;
+    const atTV = p => Math.hypot(p.x - tv.x, p.z - tv.z) < .04;
+    const corner = { x: sofa.minX - clearance, z: sofa.maxZ + clearance };
+    const end = { x: sofa.maxX + clearance, z: corner.z };
+    const door = { x: corner.x, z: sofa.minZ - clearance };
+    const route = [];
+    for (const to of points) {
+      if (atTV(to) && from.x < sofa.minX && from.z < sofa.maxZ) {
+        if (from.z < door.z) route.push(door);
+        route.push(corner, end);
+      } else if (atTV(from) && to.x < sofa.minX && to.z < sofa.maxZ) {
+        route.push(end, corner);
+        if (to.z < door.z) route.push(door);
+      }
+      route.push(to);
+      from = to;
+    }
+    return route;
+  }
+
   function center(k) { const r = Z[k]; return { x: (r.x1 + r.x2) / 2, z: (r.z1 + r.z2) / 2 }; }
 
-  return { zoneOf, path, center, zones: Object.keys(Z) };
+  return { zoneOf, path, sofaPath, center, zones: Object.keys(Z) };
 })();

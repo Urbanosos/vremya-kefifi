@@ -8,7 +8,7 @@ window.Game = (function () {
     fire: { title: 'Пожар', win: false },
     bad: { title: 'Очень плохо', win: false },
   };
-  const TASKS = ['dance', 'cook', 'tv'];
+  const TASKS = ['dance', 'cook', 'cats', 'tv'];
 
   let renderer, camera, room, O;
   let G = null;                 // current run
@@ -27,12 +27,13 @@ window.Game = (function () {
   // ---------------- setup ----------------
   function init() {
     const canvas = $('game');
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     camera = new THREE.PerspectiveCamera(70, 1, 0.05, 30);
     room = Room.build(); O = room.obj;
-    Kefifi.init(room.scene);
+    Kefifi.init(room.scene, O.sofaBounds);
+    Cats.init(room.scene);
     Player.init(canvas, room.colliders);
     Dialog.init(); Mini.init();
     resize(); addEventListener('resize', resize);
@@ -87,6 +88,7 @@ window.Game = (function () {
   // ---------------- run state ----------------
   function start() {
     timers.length = 0;
+    Mini.reset();
     Sfx.stopLoops();
     G = {
       step: 'intro', mood: CFG.mood.start, hasKey: false, keyTaken: false, wardrobeOpen: false, candle: false, candleOut: false,
@@ -130,6 +132,7 @@ window.Game = (function () {
 
   function toMenu() {
     scene = 'menu'; G = null; cutscene = null; timers.length = 0;
+    Mini.reset();
     Sfx.stopLoops();
     Player.setEnabled(false);
     ['hud', 'pause', 'ending', 'mg', 'dialog', 'screamer', 'hideOverlay', 'chaseVignette'].forEach(id => $(id).classList.add('hidden'));
@@ -190,6 +193,7 @@ window.Game = (function () {
     if (s === 'watch') return Dialog.say([{ who: 'kefifi', face: 'happy', text: 'Тсс! Смотри мультик!' }], resume);
     if (s === 'dance') return offer('dance', G.done.danceLost ? 'Ещё разок? Смотри, как я танцую, и жми стрелки вовремя!' : 'Потанцуем? Смотри, как я танцую, и жми стрелки вовремя! Стрелки на клавиатуре или кнопки на экране.');
     if (s === 'cook') return offer('cook', G.done.cookLost ? 'Давай заново! Собирай бургер точно как на заказе.' : 'Вот и кухня! Давай приготовим бургеры: я даю заказ, а ты собираешь по порядку.');
+    if (s === 'cats') return offer('cats', G.done.catsLost ? 'Давай ещё разок. Сначала Буся, потом Эймос. Только аккуратно!' : 'Ой, какие же вы грязные, пушистые! Можешь, пожалуйста, помочь их вычесать? А то я не очень умею.');
     if (s === 'tv') return offer('letters', 'Садись, посмотрим мультики! Только пульт заколдован: надо собрать слово по буквам. На каждую букву 5 секунд!');
     if (s === 'candle') return Dialog.say([{ who: 'kefifi', face: 'normal', text: G.candleOut ? 'Свеча задута? Молодец. Ложись на кровать, будем спать!' : 'Не забудь задуть свечу на столе! А потом ложись на кровать.' }], resume);
   }
@@ -225,12 +229,13 @@ window.Game = (function () {
         mood(CFG.mood.win, 'Кэфифи довольна!');
         Kefifi.hop();
         if (game === 'dance') goTask('cook', [{ who: 'kefifi', face: 'happy', text: 'Ура! Ты классно танцуешь!' }, { who: 'kefifi', face: 'normal', text: 'Ох, я от танцев проголодалась… Пошли на кухню, приготовим что-нибудь!' }]);
-        else goTask('tv', [{ who: 'kefifi', face: 'happy', text: 'Ммм, вкуснятина! Спасибо, повар!' }, { who: 'kefifi', face: 'normal', text: 'А теперь пошли на диван смотреть телевизор!' }]);
+        else if (game === 'cook') goTask('cats', [{ who: 'kefifi', face: 'happy', text: 'Ммм, вкуснятина! Спасибо, повар! Смотри, кто у дивана. Это Буся и Эймос!' }]);
+        else goTask('tv', [{ who: 'kefifi', face: 'happy', text: 'Какие теперь пушистые! Спасибо за помощь!' }, { who: 'kefifi', face: 'normal', text: 'А теперь пошли на диван смотреть телевизор!' }]);
       } else {
-        mood(-CFG.mood.lose, game === 'dance' ? 'ты путал движения' : 'бургер не получился');
+        mood(-CFG.mood.lose, game === 'dance' ? 'ты путал движения' : game === 'cats' ? 'котики рассердились' : 'бургер не получился');
         G.done[game + 'Lost'] = true;
         if (angry()) return;
-        Dialog.say([{ who: 'kefifi', face: 'angry', text: game === 'dance' ? 'Эй, ты всё путаешь! Мне обидно… Подойди, попробуем ещё раз.' : 'Фу, это не бургер, а каша какая-то! Давай заново.' }], resume);
+        Dialog.say([{ who: 'kefifi', face: 'angry', text: game === 'dance' ? 'Эй, ты всё путаешь! Мне обидно… Подойди, попробуем ещё раз.' : game === 'cats' ? 'Ой, они тебя поцарапали! Давай попробуем ещё раз.' : 'Фу, это не бургер, а каша какая-то! Давай заново.' }], resume);
       }
     });
   }
@@ -367,7 +372,7 @@ window.Game = (function () {
     if (G.hidden) { G.hidden = null; $('hideOverlay').classList.add('hidden'); }
     Player.setEnabled(false);
     play([
-      { do: () => { Kefifi.setFace('scream'); screamer(); }, wait: CFG.screamer.seconds + 0.3 },
+      { do: () => screamer(), wait: CFG.screamer.seconds + 0.3 },
       { do: () => fadeTo(1), wait: 1 },
       { do: () => { fadeTo(0); endWith('bad'); } },
     ]);
@@ -487,6 +492,7 @@ window.Game = (function () {
 
   function screamer() {
     if (G) G.screamers++;
+    Kefifi.setFace('scream');
     event('screamer');
     $('screamer').classList.remove('hidden');
     Sfx.scream(CFG.screamer.seconds); shake(CFG.screamer.seconds);
@@ -580,21 +586,43 @@ window.Game = (function () {
   }
 
   // ---------------- lights ----------------
+  const lightModes = {
+    evening: [1.32,.68,'#fff1e0','#ffe2c0','#958cbe','#fff0ce'],
+    happy:   [1.47,.74,'#fff0dd','#ffdfb6','#bba5cb','#fff2cf'],
+    angry:   [1.04,.42,'#aac4ea','#c1ccff','#8695c9','#c9deff'],
+    chase:   [.91,.32,'#92ade2','#dfb2c2','#6875ac','#f7a498'],
+    night:   [.62,0,'#a6bafa','#fff1dd','#414c83','#52546a'],
+    morning: [2.4,0,'#fffaf1','#fff1dd','#f8fcff','#d6d3cf'],
+    fire:    [.52,0,'#ffb48a','#fff1dd','#7a3821','#633828']
+  };
+  const tint = new THREE.Color();
+  function lightMood(k) {
+    const evening = !G || G.light === 'evening';
+    const mode = G?.chase && (evening || G.light === 'night') ? 'chase'
+      : !evening ? G.light : G?.mood < CFG.kefifi.angryBelow ? 'angry'
+      : G?.mood >= CFG.kefifi.happyAt ? 'happy' : 'evening';
+    const [ambient,power,sky,lamp,glass,spot] = lightModes[mode];
+    const shimmer = mode === 'chase' ? 1 + .14*Math.sin(time*CFG.lighting.shimmer) + .09*Math.sin(time*CFG.lighting.secondWave) : 1;
+    O.hemi.intensity += (ambient-O.hemi.intensity)*k;
+    O.hemi.color.lerp(tint.set(sky),k);
+    O.hemi.groundColor.lerp(tint.set(sky).multiplyScalar(.53),k);
+    tint.set(lamp);
+    for(const l of O.ceilLights){
+      l.color.lerp(tint,k);
+      l.intensity += (power*l.userData.k*shimmer-l.intensity)*k;
+    }
+    tint.set(glass);
+    O.windowGlass.material.color.lerp(tint,k);
+    O.extraWindows.forEach(w=>w.material.color.lerp(tint,k));
+    tint.set(spot).multiplyScalar(shimmer);
+    O.spots.forEach(s=>s.material.color.lerp(tint,k));
+  }
   function setLight(mode) {
-    const cfg = {
-      evening: { hemi: 1.6, ceil: 1, night: 0, fire: 0, bg: '#2a2230', win: '#2b3557', spot: '#fffbe8' },
-      night: { hemi: 0.35, ceil: 0, night: 1.6, fire: 0, bg: '#0d0b14', win: '#0f1430', spot: '#77737c' },
-      morning: { hemi: 2.2, ceil: 0, night: 0, fire: 0, bg: '#cfe7ff', win: '#bfe3ff', spot: '#cccccc' },
-      fire: { hemi: 0.4, ceil: 0, night: 0, fire: 12, bg: '#200800', win: '#3a0f05', spot: '#553322' },
-    }[mode];
-    if (G) G.light = mode;
-    O.hemi.intensity = cfg.hemi;
-    O.ceilLights.forEach(l => { l.intensity = l.userData.k * cfg.ceil; });
-    O.nightLight.intensity = cfg.night; O.fireLight.intensity = cfg.fire;
-    room.scene.background.set(cfg.bg);
-    O.windowGlass.material.color.set(cfg.win);
-    O.extraWindows.forEach(w => w.material.color.set(cfg.win));
-    O.spots.forEach(s => s.material.color.set(cfg.spot));
+    if(G) G.light=mode;
+    O.nightLight.intensity=mode==='night'?1.6:0;
+    O.fireLight.intensity=mode==='fire'?12:0;
+    room.scene.background.set({evening:'#2a2230',night:'#0d0b14',morning:'#cfe7ff',fire:'#200800'}[mode]);
+    lightMood(1);
   }
 
   // ---------------- keys ----------------
@@ -682,12 +710,15 @@ window.Game = (function () {
 
   function tick(dt) {
     if (!G) return;
+    lightMood(1-Math.exp(-CFG.lighting.transition*dt));
+    O.wardrobeDoor.rotation.y += ((G.wardrobeOpen?1.5:0)-O.wardrobeDoor.rotation.y)*(1-Math.exp(-CFG.lighting.doorRate*dt));
     if (auto) botUpdate(dt);
     if ((!busy() || auto) && !G.hidden) Player.update(dt);
-    Kefifi.update(dt, camera);
+    Kefifi.update(dt, camera, G.chase?.phase === 'hunt', !!G.caught);
     Player.setBlockers(G.chase ? [] : [{ x: Kefifi.st.x, z: Kefifi.st.z, r: Kefifi.radius }]);
     Dialog.update(dt, auto);
     Mini.update(dt, auto);
+    Cats.home(dt,G.step==='cats');
     updateCut(dt);
     if (G.chase && !G.ending) chaseUpdate(dt);
     // the bot hides out a search by leaving its spot after a while
@@ -701,9 +732,9 @@ window.Game = (function () {
     if (shakeT > 0) shakeT -= dt;
     // mood slowly drops while she waits for you to play
     if (scene === 'play' && TASKS.includes(G.step) && !busy() && !G.chase && !Kefifi.walking()) mood(-CFG.mood.decayPerSec * dt);
-    const calm = !Dialog.isOpen() && !G.ending && !G.caught && !cutscene && !G.chase;
+    const calm = G.step !== 'intro' && !Mini.active() && !Dialog.isOpen() && !G.ending && !G.caught && !cutscene && !G.chase;
     // idle face follows the mood bar: joy when very pleased, main emotion normally, a bit angry when unhappy
-    const face = G.mood >= CFG.kefifi.happyAt ? 'happy' : G.mood < CFG.kefifi.angryBelow ? 'angry' : 'normal';
+    const face = Kefifi.moodFace(G.mood);
     if (Kefifi.st.face !== face && calm) Kefifi.setFace(face);
     // the recorded chase sound loops for the whole chase (hiding and resting included) and stops when it ends
     const chaseSnd = scene === 'play' && !!G.chase && !G.caught && !G.ending;
@@ -715,7 +746,7 @@ window.Game = (function () {
       G.wasAngry = angryNow;
     }
     // very pleased and standing still: she dances like in the video
-    const dance = calm && scene === 'play' && !Mini.active() && !Kefifi.walking() && G.mood >= CFG.danceIdleAt;
+    const dance = !!Mini.danceStage() || (calm && scene === 'play' && !Kefifi.walking() && G.mood >= CFG.danceIdleAt);
     if (dance !== Kefifi.st.dancing) Kefifi.setDancing(dance);
     hud();
   }
@@ -729,6 +760,7 @@ window.Game = (function () {
     if (G.step === 'intro') return 'Знакомься с Кэфифи';
     if (G.step === 'dance') return 'Задание: потанцуй с Кэфифи' + going;
     if (G.step === 'cook') return 'Задание: приготовь бургеры на кухне' + going;
+    if (G.step === 'cats') return 'Задание: вычеши Бусю и Эймоса' + going;
     if (G.step === 'watch') return 'Смотрите мультики!';
     if (G.step === 'tv') return 'Задание: посмотри с Кэфифи телевизор в гостиной' + going;
     if (G.step === 'candle') return G.candleOut ? 'Задание: ложись спать в комнате Кэфифи' : 'Задание: задуй свечу на столе Кэфифи, потом ложись спать';
@@ -739,6 +771,7 @@ window.Game = (function () {
     $('task').textContent = busy() ? '' : taskText();
     const showPrompt = target && scene === 'play';
     $('prompt').style.display = showPrompt ? 'block' : 'none';
+    $('prompt').classList.toggle('talk',!!showPrompt && target.id === 'kefifi');
     if (showPrompt) $('prompt').innerHTML = touch ? target.label() : `<b>E</b> ${target.label()}`;
     // on a phone the action button is always there: dim when there is nothing to use, bright with a label when there is
     const useBtn = touch && scene === 'play' && G && (G.hidden || !busy());
@@ -766,7 +799,7 @@ window.Game = (function () {
     else Player.applyCamera(camera);
     if (shakeT > 0) { camera.position.x += (Math.random() - 0.5) * 0.06; camera.position.y += (Math.random() - 0.5) * 0.06; }
     Kefifi.updateBar(camera, G ? G.mood : 0, !!G && scene === 'play' && !G.ending && !Dialog.isOpen() && !Mini.active());
-    renderer.render(room.scene, camera);
+    if (!Cats.render(renderer)) Kefifi.render(renderer, camera, Mini.danceStage());
   }
 
   // ---------------- test API (docs/test-api.md) ----------------
@@ -784,6 +817,7 @@ window.Game = (function () {
         chase: G && G.chase ? G.chase.phase : null, chases: G ? G.chases : 0, hidden: G && G.hidden ? 1 : 0, hides: G ? G.hides : 0,
         screamers: G ? G.screamers : 0,
         x: +Player.st.x.toFixed(2), z: +Player.st.z.toFixed(2), zone: Nav.zoneOf(Player.st.x, Player.st.z),
+        kefifiFace: Kefifi.st.face, kefifiMotion: Kefifi.st.motion,
         kx: +Kefifi.st.x.toFixed(2), kz: +Kefifi.st.z.toFixed(2),
         ending: G ? G.ending : null, endingsFound: loadFound().length,
         mini: Mini.active() ? 1 : 0, dialog: Dialog.isOpen() ? 1 : 0,

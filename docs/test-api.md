@@ -21,11 +21,12 @@
 Заполняет нейросеть с первой версией и дописывает с каждой механикой: какие поля в `state()` и какие события.
 Без этого списка ночная смена не поймёт, что считать.
 
-- `state()`: `scene` (`menu`, `play`, `pause`, `win`, `over`), `time`, `step` (`intro`, `dance`, `cook`, `tv`, `watch`,
+- `state()`: `scene` (`menu`, `play`, `pause`, `win`, `over`), `time`, `step` (`intro`, `dance`, `cook`, `cats`, `tv`, `watch`,
   `candle`), `mood` (0..100, шкала довольства), `tasksWon`, `tasksLost`, `hasKey`, `candleLit`, `screamers`, `x`, `z`,
   `ending` (`night`, `escape`, `fire`, `bad` или `null`), `endingsFound`, `mini` (1 = идёт мини-игра), `dialog`,
   `hasChoc`, `chase` (`warn`, `hunt`, `search`, `rest` или `null`), `chases`, `hidden`, `hides`, `zone` (`K`, `P`,
-  `T1`, `T2`, `C`, `L`), `kx`, `kz` (где Кэфифи).
+  `T1`, `T2`, `C`, `L`), `kx`, `kz` (где Кэфифи), `kefifiMotion` (`idle`, `walk`, `run`, `dance`), `kefifiFace` (`normal`, `happy`, `angry`, `scream`).
+- `node tools/integration-check.cjs` проверяет 3D-модель и переходы между домом и танцем. Сценарии меняют настройки только в тестовой вкладке.
 - События: `start` (`goal` — к какой концовке стремится бот), `auto`, `task` (`name`: новое задание), `use` (`name`:
   с чем взаимодействовал), `mini_start`, `task_win` / `task_lose` (`name`: `dance`, `cook`, `letters`), `tv_watch`,
   `screamer`, `key_found`, `candle_out`, `sleep`, `escape`, `chase_start`, `chase_hunt`, `chase_search`, `chase_rest`,

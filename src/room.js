@@ -1,5 +1,4 @@
-// Kefifi's room in 3D, built from simple shapes after the reference video (комната/).
-// Everything is procedural: textures are drawn on canvas, so the game runs from file:// without a server.
+// Apartment geometry and interactive objects. See interior.js for materials and static lighting.
 window.Room = (function () {
   const T = THREE;
   const R = CFG.room;
@@ -36,51 +35,6 @@ window.Room = (function () {
   }
 
   // ---------- procedural textures ----------
-  function floorTex() {
-    return canvasTex(512, 512, (g, w, h) => {
-      const rows = 8;
-      for (let r = 0; r < rows; r++) {
-        let x = -((r * 137) % 300);
-        while (x < w) {
-          const len = 260 + ((r * 31 + x) % 140);
-          const shade = 205 + ((r * 13 + Math.floor(x)) % 22);
-          g.fillStyle = `rgb(${shade},${shade},${shade + 4})`;
-          g.fillRect(x, r * h / rows, len, h / rows);
-          g.strokeStyle = 'rgba(120,120,130,.35)';
-          g.strokeRect(x + .5, r * h / rows + .5, len, h / rows);
-          for (let k = 0; k < 6; k++) {
-            g.strokeStyle = `rgba(150,150,160,${0.08 + k * 0.01})`;
-            g.beginPath();
-            const yy = r * h / rows + 6 + k * 9;
-            g.moveTo(x + 4, yy); g.bezierCurveTo(x + len * .3, yy + 3, x + len * .6, yy - 3, x + len - 4, yy + 1);
-            g.stroke();
-          }
-          x += len;
-        }
-      }
-    }, [2, 2]);
-  }
-
-  function fluffyTex(base, dark) {
-    return canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = base; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2600; i++) {
-        g.strokeStyle = Math.random() < .5 ? dark : 'rgba(255,255,255,.35)';
-        g.lineWidth = 1;
-        const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 6.3;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke();
-      }
-    }, [2, 2]);
-  }
-
-  function tileTex(a, b, n) {
-    return canvasTex(256, 256, (g, w, h) => {
-      const s = w / n;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? a : b; g.fillRect(i * s, j * s, s, s); }
-      g.strokeStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, h); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
-    }, [3, 3]);
-  }
-
   function rugTex() {
     return canvasTex(512, 512, (g, w, h) => {
       g.clearRect(0, 0, w, h);
@@ -244,17 +198,16 @@ window.Room = (function () {
     const obj = { extraWindows: [] };
 
     const add = (mesh, parent) => { (parent || scene).add(mesh); return mesh; };
-    // box with its bottom at y
-    function box(w, h, d, material, x, y, z, parent) {
-      const m = new T.Mesh(new T.BoxGeometry(w, h, d), typeof material === 'string' ? mat(material) : material);
-      m.position.set(x, y + h / 2, z);
-      return add(m, parent);
+    const {box,soft,wood,dark,brass,cloth,cyl,ring,pipe,finish,duvet,windowDress,bake,put}=Interior(scene,obj,mat);
+    const stone=finish('stone','#f7eadd'), linen=finish('damask','#eee1d4');
+    const steel=new T.MeshPhongMaterial({color:0xbac0c3,specular:0xffffff,shininess:45});
+    function legs(x,z,w,d,h,g){
+      for(const a of [-1,1]) for(const b of [-1,1]) cyl(.033,h,dark,x+a*w/2,0,z+b*d/2,g,.021);
     }
     function collide(x1, x2, z1, z2) { colliders.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) }); }
 
     // Kefifi's room floor; walls, ceiling and the other rooms are built by buildHouse() below
-    const floor = new T.Mesh(new T.PlaneGeometry(R.w, R.d), new T.MeshLambertMaterial({ map: floorTex() }));
-    floor.rotation.x = -Math.PI / 2; add(floor);
+    box(R.w,.03,R.d,finish('boards','#eee7e2'),0,-.03,0);
     // thin pink line under the ceiling, like in the video
     [[0, -HD + 0.003, 0, R.w], [0, HD - 0.003, Math.PI, R.w], [-HW + 0.003, 0, Math.PI / 2, R.d], [HW - 0.003, 0, -Math.PI / 2, R.d]].forEach(([x, z, ry, len]) => {
       const ln = new T.Mesh(new T.PlaneGeometry(len, 0.02), mat('#f3c3d3')); ln.position.set(x, R.h - 0.25, z); ln.rotation.y = ry; add(ln);
@@ -269,14 +222,14 @@ window.Room = (function () {
 
     // ---- bed in the back-left corner, pink and fluffy ----
     const bed = new T.Group(); add(bed);
-    box(1.45, 0.3, 2.0, '#a2848f', -1.275, 0, -0.7, bed);                       // frame
-    box(1.4, 0.18, 1.95, '#ffffff', -1.275, 0.3, -0.7, bed);                     // mattress
-    const blanket = new T.MeshLambertMaterial({ map: fluffyTex('#f7a8c3', 'rgba(210,90,140,.35)') });
-    box(1.5, 0.12, 1.55, blanket, -1.27, 0.44, -0.45, bed);                      // fluffy blanket
-    box(1.5, 0.5, 0.08, '#9c7d89', -1.275, 0.15, -1.66, bed);                    // headboard
-    box(0.5, 0.14, 0.32, '#c9b8f0', -1.6, 0.48, -1.4, bed);                      // pillows
-    box(0.5, 0.14, 0.32, '#ffd1e0', -1.0, 0.48, -1.42, bed);
-    obj.pillow = box(0.42, 0.12, 0.28, '#ffffff', -1.3, 0.6, -1.3, bed);
+    legs(-1.275,-.7,1.29,1.86,.18,bed);
+    box(1.43,.17,2,dark,-1.275,.14,-.7,bed,.022);
+    soft(1.4,.18,1.95,'#ffffff',-1.275,.3,-.7,bed);
+    duvet(-1.25,-.46,1.42,1.56,.55,'#ff9bb2',bed);
+    soft(1.42,.77,.1,'#a07373',-1.275,0,-1.64,bed);
+    soft(.55,.16,.37,'#d7c6ea',-1.6,.48,-1.4,bed);
+    soft(.55,.16,.37,'#ffd1e0',-1,.48,-1.4,bed);
+    obj.pillow=soft(.42,.12,.28,'#fff',-1.3,.61,-1.3,bed);
     collide(-HW, -0.55, -HD, 0.3);
     // plushies on the bed
     plush(bed, -1.75, 0.56, -1.25, '#ffffff', 0.13);
@@ -289,19 +242,10 @@ window.Room = (function () {
     [[-1.5, -0.65], [-1.1, -0.82], [-1.25, -0.68]].forEach(([x, z]) => { const s = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat('#2f2a2e')); s.position.set(x, 0.72, z); s.scale.y = .4; bed.add(s); });
 
     // ---- window with dusty-pink curtains on the back wall ----
-    box(1.1, 1.3, 0.04, new T.MeshBasicMaterial({ color: '#2b3557' }), 0.45, 0.9, -HD + 0.02);  // evening sky
-    obj.windowGlass = scene.children[scene.children.length - 1];
-    box(1.16, 0.05, 0.08, '#ffffff', 0.45, 0.88, -HD + 0.04);
-    box(1.16, 0.05, 0.08, '#ffffff', 0.45, 2.18, -HD + 0.04);
-    box(0.05, 1.3, 0.08, '#ffffff', 0.45, 0.9, -HD + 0.04);
-    box(1.6, 0.03, 0.03, '#888', 0.45, 2.38, -HD + 0.14);
-    const curtain = mat('#c4848f');
-    for (let i = 0; i < 7; i++) {
-      [-0.12, 1.02].forEach(cx => {
-        const c = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 2.3, 8), curtain);
-        c.position.set(cx + (i - 3) * 0.045, 1.2, -HD + 0.14 + (i % 2) * 0.03); add(c);
-      });
-    }
+    obj.windowGlass=put(new T.PlaneGeometry(1.1,1.3),new T.MeshBasicMaterial(),.45,1.55,-HD+.01);
+    box(.045,1.3,.065,'#fff',.45,.9,-HD+.05);
+    box(1.16,.045,.065,'#fff',.45,2.18,-HD+.05);
+    windowDress(.45,-HD,0,'#bf8085',1.1);
 
     // ---- floor fan next to the window ----
     const fan = new T.Group(); fan.position.set(-0.35, 0, -1.4); add(fan);
@@ -310,11 +254,17 @@ window.Room = (function () {
     const head = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.08, 20, 1, true), mat('#f8f8f8', { side: T.DoubleSide })); head.rotation.x = Math.PI / 2; head.position.y = 1.15; fan.add(head);
     obj.fanBlades = new T.Group(); obj.fanBlades.position.set(0, 1.15, 0.01); fan.add(obj.fanBlades);
     for (let i = 0; i < 3; i++) { const b = new T.Mesh(new T.BoxGeometry(0.06, 0.18, 0.01), mat('#e4f3fb')); b.position.y = 0.09; const p = new T.Group(); p.rotation.z = i * 2.09; p.add(b); obj.fanBlades.add(p); }
+    for(let i=1;i<=5;i++)ring(.043*i,.003,steel,0,1.15,.048,fan);
+    for(let i=0;i<12;i++)box(.432,.003,.004,steel,0,1.148,.049,fan).rotation.z=i*Math.PI/12;
+    cyl(.045,.03,'#fff',0,1.135,.055,fan).rotation.x=Math.PI/2;
     collide(-0.52, -0.18, -HD, -1.22);
 
     // ---- low toy chest in the back-right corner ----
     box(0.75, 0.45, 0.4, '#f4f4f4', 1.55, 0, -1.45);
-    box(0.33, 0.02, 0.01, '#ddd', 1.55, 0.3, -1.249);
+    for(let i=0;i<2;i++){
+      box(.74,.204,.023,'#f8f2e7',1.55,.026+i*.213,-1.243,scene,.008);
+      box(.2,.017,.036,steel,1.55,.143+i*.213,-1.22);
+    }
     plush(scene, 1.35, 0.45, -1.45, '#ffb3cf', 0.08); plush(scene, 1.6, 0.45, -1.5, '#ffffff', 0.1, true); plush(scene, 1.82, 0.45, -1.42, '#a6e3ff', 0.07);
     collide(1.15, HW, -HD, -1.22);
 
@@ -329,11 +279,15 @@ window.Room = (function () {
     let k = 0;
     for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
       for (let n = 0; n < 3; n++) {
-        const y = row * sh / 4 + 0.01, z = -sl / 2 + sl / 6 + col * sl / 3 + (n - 1) * 0.11;
+        const y = row * sh / 4 + (row?0:.03), z = -sl / 2 + sl / 6 + col * sl / 3 + (n - 1) * 0.11;
         const c = toyCols[(k++ * 5) % toyCols.length];
-        if ((row + col + n) % 3 === 0) plush(shelf, -0.02, y, z, c, 0.06);
+        if ((row + col + n) % 3 === 0) plush(shelf, -0.02, y, z, c, 0.076).rotation.y=-1.5;
         else if ((row + n) % 2) { const f = new T.Mesh(new T.CylinderGeometry(0.03, 0.04, 0.16, 8), mat(c)); f.position.set(-0.03, y + 0.08, z); shelf.add(f); const hd = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), mat('#ffe3d1')); hd.position.set(-0.03, y + 0.2, z); shelf.add(hd); const hair = new T.Mesh(new T.SphereGeometry(0.05, 10, 8, 0, 6.3, 0, 1.6), mat(toyCols[(k + 3) % 8])); hair.position.copy(hd.position); shelf.add(hair); }
-        else { box(0.09, 0.12, 0.09, c, -0.04, y, z, shelf); }
+        else { for(let j=0;j<3;j++){
+          const h=.14+.032*((row+n+j)%4), a=z+(j-1)*.031;
+          box(.16,h,.03,toyCols[(j+row+k)%8],-.065,y,a,shelf);
+          box(.003,.012,.027,'#fff',-.146,y+h-.04,a,shelf);
+        } }
       }
     }
     collide(HW - 0.4, HW, -0.35 - sl / 2, -0.35 + sl / 2);
@@ -343,7 +297,9 @@ window.Room = (function () {
     box(0.6, 0.04, 1.2, '#fbfbfb', 0, 0.72, 0, desk);
     box(0.55, 0.72, 0.4, '#f4f4f4', 0, 0, 0.38, desk);
     for (let i = 0; i < 3; i++) { box(0.01, 0.2, 0.36, '#e8e8e8', -0.276, 0.06 + i * 0.22, 0.38, desk); box(0.012, 0.02, 0.18, '#999', -0.285, 0.15 + i * 0.22, 0.38, desk); }
-    box(0.03, 0.72, 0.55, '#f4f4f4', 0, 0, -0.32, desk);
+    box(.55,.72,.035,'#fafafa',0,0,-.56,desk);
+    cyl(.051,.12,brass,.17,.76,-.43,desk);
+    for(let i=0;i<6;i++)cyl(.006,.19+i*.008,toyCols[i],.14+i*.011,.78,-.43,desk).rotation.z=(3-i)*.085;
     box(0.4, 0.01, 0.3, '#3b3438', -0.05, 0.76, -0.25, desk);           // tablet with stickers
     box(0.3, 0.01, 0.22, '#ffd1e0', -0.05, 0.765, 0.1, desk);
     // candle (the fire ending depends on it)
@@ -356,18 +312,31 @@ window.Room = (function () {
     obj.candleLight = new T.PointLight('#ff9a3c', 0, 3.5, 1.5); obj.candleLight.position.set(HW - 0.45, 1.0, 1.37); add(obj.candleLight);
     collide(HW - 0.62, HW, 0.35, 1.55);
     const chair = new T.Group(); chair.position.set(1.2, 0, 0.95); add(chair);
-    box(0.45, 0.08, 0.45, '#f5f5f5', 0, 0.42, 0, chair);
-    box(0.08, 0.7, 0.45, '#ffb6cc', -0.22, 0.48, 0, chair);
-    box(0.06, 0.3, 0.3, '#fff', -0.23, 0.75, 0, chair);
-    const cp = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.4, 8), mat('#bbb')); cp.position.y = 0.2; chair.add(cp);
-    box(0.5, 0.03, 0.08, '#999', 0, 0.02, 0, chair); box(0.08, 0.03, 0.5, '#999', 0, 0.02, 0, chair);
+    soft(.45,.088,.45,'#ffccda',0,.415,0,chair);
+    soft(.115,.72,.45,'#e28da9',-.22,.46,0,chair).rotation.z=.07;
+    soft(.06,.43,.315,'#fff3ee',-.27,.68,0,chair).rotation.z=.07;
+    soft(.12,.133,.28,'#fff3ee',-.16,.95,0,chair);
+    cyl(.03,.35,steel,0,.07,0,chair);
+    for(let i=0;i<5;i++){
+      const leg=new T.Group();chair.add(leg);leg.rotation.y=i*Math.PI*.4;
+      box(.256,.039,.043,steel,.117,.063,0,leg,.012);
+      cyl(.036,.045,'#49444b',.229,.0135,0,leg).rotation.x=Math.PI/2;
+    }
+    for(const z of [-.23,.23]){
+      box(.027,.21,.03,steel,0,.425,z,chair);
+      soft(.24,.044,.058,'#fad2de',0,.62,z,chair);
+    }
     // cat ears on the chair, like in the video
     [-0.12, 0.12].forEach(z => { const e = new T.Mesh(new T.ConeGeometry(0.05, 0.1, 4), mat('#ffb6cc')); e.position.set(-0.22, 1.22, z); chair.add(e); });
     collide(0.95, 1.45, 0.7, 1.2);
 
     // ---- wardrobe on the front wall (the key is hidden inside) ----
     const wr = new T.Group(); wr.position.set(0.7, 0, HD - 0.3); add(wr);
-    box(0.9, 2.1, 0.58, '#f7f7f7', 0, 0, 0, wr);
+    for(const x of [-.44,.44])box(.02,2.1,.58,'#fff',x,0,0,wr);
+    for(const y of [0,2.06])box(.87,.04,.58,'#fff',0,y,0,wr);
+    box(.88,2.04,.02,wood,0,.035,.28,wr);
+    box(.44,2.04,.025,'#fff',.22,.035,-.285,wr);
+    for(let i=0;i<4;i++)soft(.34,.075,.36,toyCols[i],-.2,1.02+i*.075,0,wr);
     box(0.01, 2.0, 0.01, '#ddd', 0, 0.05, -0.291, wr);
     obj.wardrobeDoor = new T.Group(); obj.wardrobeDoor.position.set(-0.45, 0, -0.3); wr.add(obj.wardrobeDoor);
     box(0.45, 2.0, 0.02, '#fbfbfb', 0.225, 0.05, 0, obj.wardrobeDoor);
@@ -388,11 +357,18 @@ window.Room = (function () {
     // pink backpack hanging on the handle
     const bag = new T.Mesh(new T.SphereGeometry(0.14, 12, 10), mat('#f6b8cc')); bag.scale.set(1, 1.3, 0.6); bag.position.set(-1.3, 0.78, HD - 0.1); add(bag);
 
+    pipe([[-1.39,.88,1.6],[-1.3,1.08,1.66],[-1.21,.88,1.6]],.012,dark);
+    box(.025,.04,.065,brass,-1.3,1.06,1.67);
     // ---- clothes rack in the front-left corner ----
     const rack = new T.Group(); rack.position.set(-1.65, 0, 1.15); add(rack);
     [-0.35, 0.35].forEach(z => { const p = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 1.6, 6), mat('#444')); p.position.set(0, 0.8, z); rack.add(p); });
     const bar = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.75, 6), mat('#444')); bar.rotation.x = Math.PI / 2; bar.position.y = 1.58; rack.add(bar);
-    ['#8fa9c8', '#c7a6ff', '#f2f2f2', '#ff9fbd', '#9ec7a8'].forEach((c, i) => box(0.06, 0.7, 0.14, c, (i % 2) * 0.03, 0.85, -0.28 + i * 0.14, rack));
+    ['#8fa9c8','#c7a6ff','#f2f2f2','#ff9fbd','#9ec7a8'].forEach((c,i)=>{
+      const z=-.28+i*.14;
+      pipe([[-.17,1.39,z],[0,1.51,z],[0,1.6,z],[.026,1.56,z],[0,1.49,z],[.17,1.39,z]],.008,brass,rack);
+      soft(.33,.63,.1,c,0,.8,z,rack);
+      for(const a of [-1,1])soft(.1,.38,.085,c,a*.19,1.015,z,rack).rotation.z=a*.29;
+    });
     collide(-HW, -1.45, 0.7, 1.6);
 
     // ---- rug, lanterns, posters ----
@@ -428,10 +404,11 @@ window.Room = (function () {
 
     // ---- lights ----
     obj.hemi = new T.HemisphereLight('#fff6f0', '#c9b6c0', 1.6); add(obj.hemi);
-    obj.ceilLights = [[0.1, 0.1, 9], [4.1, 0, 7], [0, 2.55, 5], [-4, 1.0, 4], [-3.6, 5.6, 9], [0.2, 6.2, 9]].map(([x, z, k]) => {
-      const l = new T.PointLight('#fff1dd', k, 7, 1.6); l.position.set(x, R.h - 0.3, z); l.userData.k = k; add(l); return l;
+    obj.ceilLights = [[0.1, 0.1, 9], [4.1, 0, 7], [-3,2.55,3.2],[1,2.55,3.4],[4.7,2.55,3.1], [-4, 1.0, 4], [-3.6, 5.6, 9], [0.2, 6.2, 9]].map(([x, z, k]) => {
+      const l = new T.PointLight('#fff1dd', k, 4.65, 1.6); l.position.set(x, R.h - 0.45, z); l.userData.k = k; add(l); return l;
     });
     buildHouse();
+    bake();
     obj.nightLight = new T.PointLight('#9d8cff', 0, 3, 1.5); obj.nightLight.position.set(-1.8, 0.5, -1.5); add(obj.nightLight);
     obj.fireLight = new T.PointLight('#ff4a1c', 0, 8, 1.2); obj.fireLight.position.set(HW - 0.5, 1.0, 1.2); add(obj.fireLight);
 
@@ -439,7 +416,7 @@ window.Room = (function () {
     // Rooms (interior rectangles), walls are 0.1 m thick boxes between them. Kefifi's room is ZONES.K.
     function buildHouse() {
       const H = R.h, Z = ZONES;
-      const wallK = mat('#f6f1f4'), wallO = mat('#f4ece4'), wallT = mat('#e3f1f3');
+      const wallK=finish('wall','#fffafa'), wallO=finish('wall','#fff2dd'), wallT=finish('tile','#c8dedd');
       // solid wall from x1..x2, z1..z2 with door gaps along its long side: gaps = [[a, b], ...]
       function wall(x1, x2, z1, z2, m, gaps) {
         const alongX = (x2 - x1) > (z2 - z1);
@@ -451,6 +428,8 @@ window.Room = (function () {
           const w = alongX ? b - a : x2 - x1, d = alongX ? z2 - z1 : b - a;
           const cx = alongX ? (a + b) / 2 : (x1 + x2) / 2, cz = alongX ? (z1 + z2) / 2 : (a + b) / 2;
           box(w, y1 - y0, d, m, cx, y0, cz);
+          if(y0===0)box(w+.038,.096,d+.038,'#ede3d9',cx,0,cz,scene,.008);
+          box(w+.05,.052,d+.05,'#fff8ed',cx,H-.052,cz,scene,.012);
           if (y0 === 0) colliders.push(alongX ? { minX: a, maxX: b, minZ: z1, maxZ: z2 } : { minX: x1, maxX: x2, minZ: a, maxZ: b });
         };
         for (const [a, b] of cuts) { seg(cur, a, 0, H); seg(a, b, 2.05, H); cur = b; }
@@ -462,104 +441,228 @@ window.Room = (function () {
       // parents' room
       wall(2.0, 6.2, -1.8, -1.7, wallO); wall(6.1, 6.2, -1.8, 3.4, wallO); wall(2.0, 6.2, 1.7, 1.8, wallO, [[2.6, 3.5]]);
       // toilets
-      wall(-6.1, -2.0, -0.1, 0, wallT); wall(-4.1, -4.0, 0, 1.7, wallT); wall(-6.1, -2.1, 1.7, 1.8, wallT, [[-3.4, -2.7], [-5.4, -4.7]]);
+      wall(-6.0, -2.1, -0.1, 0, wallT); wall(-4.1, -4.0, 0, 1.7, wallT); wall(-6.0, -2.1, 1.7, 1.8, wallO, [[-3.4, -2.7], [-5.4, -4.7]]);
       // corridor and living room
       wall(-6.1, -6.0, -0.1, 8.5, wallO);
       wall(-6.1, 6.2, 3.3, 3.4, wallO, [[-2.2, -0.2]]);
       wall(2.0, 2.1, 3.4, 8.5, wallO); wall(-6.1, 2.1, 8.4, 8.5, wallO);
 
-      const ceil = new T.Mesh(new T.PlaneGeometry(12.3, 10.3), mat('#f4f2f5'));
+      const ceil = new T.Mesh(new T.PlaneGeometry(12.3, 10.3), mat('#e3ded7'));
       ceil.rotation.x = Math.PI / 2; ceil.position.set(0.05, H, 3.35); add(ceil);
-      const floorOf = (r, m) => { const f = new T.Mesh(new T.PlaneGeometry(r.x2 - r.x1, r.z2 - r.z1), m); f.rotation.x = -Math.PI / 2; f.position.set((r.x1 + r.x2) / 2, 0, (r.z1 + r.z2) / 2); add(f); };
-      const tiles = new T.MeshLambertMaterial({ map: tileTex('#ffffff', '#cfe3ea', 6) });
-      floorOf(Z.P, new T.MeshLambertMaterial({ map: fluffyTex('#e9dcef', 'rgba(150,120,170,.25)') }));
-      floorOf(Z.T1, tiles); floorOf(Z.T2, tiles);
-      floorOf(Z.C, new T.MeshLambertMaterial({ map: floorTex() }));
-      floorOf({ x1: -6, x2: -3, z1: 3.4, z2: 8.4 }, new T.MeshLambertMaterial({ map: tileTex('#fff6ea', '#f0d9c9', 8) }));
-      floorOf({ x1: -3, x2: 2, z1: 3.4, z2: 8.4 }, new T.MeshLambertMaterial({ map: floorTex() }));
+      const floorOf=(r,m)=>box(r.x2-r.x1,.04,r.z2-r.z1,m,(r.x1+r.x2)/2,-.04,(r.z1+r.z2)/2);
+      for(const r of [Z.T1,Z.T2])floorOf(r,finish('tile','#b6c1be'));
+      for(const r of [Z.C,Z.P,{...Z.L,x1:-3}])floorOf(r,woodFloor());
+      function woodFloor(){return finish('floor','#fff9ed')}
+      floorOf({...Z.L,x2:-3},stone);
+      DOORS.forEach(([zone,,x,z],i)=>{
+        const w=[.85,.9,.7,.7,2][i];
+        box(w,.018,.14,wood,x,-.013,z);
+        for(const a of [-1,1]) box(.07,2.1,.155,'#f5eee4',x+a*(w+.052)/2,0,z,scene,.009);
+        box(w+.124,.07,.155,'#f5eee4',x,2.05,z,scene,.009);
+      });
       // lamp discs on the ceiling
       [[4.1, 0], [0, 2.55], [-3, 0.9], [-5, 0.9], [-3.6, 5.6], [0.2, 6.2], [4, 2.55]].forEach(([x, z]) => {
         const s = new T.Mesh(new T.CircleGeometry(0.09, 16), new T.MeshBasicMaterial({ color: '#fffbe8' }));
         s.rotation.x = Math.PI / 2; s.position.set(x, H - 0.002, z); add(s); obj.spots.push(s);
       });
 
+      landscape(4.1,1.77,-1.675,0,1.56);
+      landscape(-3.92,1.56,8.372,Math.PI,1.63);
+      // A brass kitchen clock on the partition.
+      cyl(.247,.05,brass,-3.84,1.625,3.437).rotation.x=Math.PI/2;
+      cyl(.227,.02,'#fff5da',-3.84,1.64,3.464).rotation.x=Math.PI/2;
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        box(.009,.028,.007,dark,-3.84+.193*Math.sin(a),1.636+.193*Math.cos(a),3.478).rotation.z=-a;
+      }
+      box(.014,.122,.009,'#373633',-3.897,1.565,3.486).rotation.z=1.16;
+      box(.01,.173,.009,'#373633',-3.792,1.635,3.486).rotation.z=-.584;
       // ---- parents' room ----
-      box(1.9, 0.32, 2.1, '#8d6e63', 4.1, 0, -0.6);                       // big bed
-      box(1.85, 0.2, 2.05, '#ffffff', 4.1, 0.32, -0.6);
-      box(1.95, 0.1, 1.5, '#a5b8d8', 4.1, 0.5, -0.3);                      // blanket
-      box(2.0, 0.9, 0.08, '#7b5e55', 4.1, 0, -1.66);                       // headboard
-      box(0.6, 0.14, 0.35, '#ffffff', 3.6, 0.52, -1.35); box(0.6, 0.14, 0.35, '#ffffff', 4.6, 0.52, -1.35);
+      legs(4.1,-.6,1.73,1.93,.15);
+      box(1.9,.18,2.1,dark,4.1,.14,-.6,scene,.025);
+      soft(1.85,.2,2.05,'#fffafa',4.1,.32,-.6);
+      duvet(4.1,-.31,1.91,1.55,.61,'#809b98');
+      for(let i=0;i<10;i++)soft(.195,1.12,.14,'#897067',3.2+i*.2,0,-1.63);
+      for(const x of [3.65,4.55]){
+        soft(.78,.16,.46,'#fff8ee',x,.52,-1.34).rotation.x=.12;
+        soft(.51,.21,.37,'#cc986e',x,.6,-1.15).rotation.x=.31;
+      }
       collide(3.1, 5.1, -1.7, 0.45);
-      [2.75, 5.45].forEach(x => { box(0.45, 0.5, 0.4, '#efe2d0', x, 0, -1.45); box(0.38, 0.02, 0.01, '#b98', x, 0.32, -1.249); lamp(x, 0.5, -1.45); });
+      for(const x of [2.75,5.45]){
+        box(.45,.5,.4,wood,x,0,-1.45);
+        for(let i=0;i<2;i++){
+          box(.423,.211,.024,'#f0e2d1',x,.044+i*.22,-1.24,scene,.009);
+          box(.127,.017,.034,brass,x,.15+i*.22,-1.215);
+        }
+        lamp(x,.5,-1.45);
+      }
       obj.nightstand = { x: 5.45, z: -1.2 };
       collide(2.5, 3.0, -1.7, -1.2); collide(5.2, 5.7, -1.7, -1.2);
       box(0.6, 2.1, 1.3, '#f3ece2', 5.8, 0, 0.9); box(0.01, 1.9, 0.01, '#ccc', 5.494, 0.1, 0.9); collide(5.5, 6.1, 0.25, 1.55);  // wardrobe
       box(0.45, 0.85, 1.0, '#efe2d0', 2.33, 0, 0.9); collide(2.1, 2.55, 0.4, 1.4);                                              // dresser + mirror
-      const mir = new T.Mesh(new T.PlaneGeometry(0.6, 0.8), new T.MeshBasicMaterial({ color: '#cfe6f2' })); mir.position.set(2.11, 1.45, 0.9); mir.rotation.y = Math.PI / 2; add(mir);
+      for(let i=0;i<3;i++){
+        box(.026,2.01,.421,wood,5.49,.045,.47+i*.43);
+        box(.04,.38,.018,brass,5.46,.86,.625+i*.43);
+        box(.025,.25,.965,'#fff3dc',2.557,.065+i*.26,.9);
+        box(.038,.02,.23,brass,2.58,.18+i*.26,.9);
+      }
+      box(.045,.89,.69,brass,2.115,1.005,.9);
+      const mir = new T.Mesh(new T.PlaneGeometry(0.6, 0.8), new T.MeshBasicMaterial({ color: '#cfe6f2' })); mir.position.set(2.14, 1.45, 0.9); mir.rotation.y = Math.PI / 2; add(mir);
       windowOn(6.1, -0.6, -Math.PI / 2, '#a8b8d8');
       picture(2.11, 1.7, -0.4, Math.PI / 2, 3);
 
       // ---- toilets ----
       [[-3.05, 'Т1'], [-5.05, 'Т2']].forEach(([x], i) => {
         const g = new T.Group(); g.position.set(x, 0, 0); add(g);
-        const bowl = new T.Mesh(new T.CylinderGeometry(0.2, 0.16, 0.4, 16), mat('#ffffff')); bowl.position.set(0, 0.2, 0.35); g.add(bowl);
-        const seat = new T.Mesh(new T.TorusGeometry(0.17, 0.035, 8, 16), mat(i ? '#ffd6e5' : '#d5ecff')); seat.rotation.x = Math.PI / 2; seat.position.set(0, 0.42, 0.35); g.add(seat);
-        box(0.4, 0.4, 0.18, '#ffffff', 0, 0.35, 0.09, g);                                  // tank
-        box(0.45, 0.12, 0.35, '#ffffff', 0.62, 0.8, 0.3, g);                               // sink
-        const ped = new T.Mesh(new T.CylinderGeometry(0.06, 0.08, 0.8, 10), mat('#ffffff')); ped.position.set(0.62, 0.4, 0.3); g.add(ped);
-        const m = new T.Mesh(new T.PlaneGeometry(0.4, 0.5), new T.MeshBasicMaterial({ color: '#cfe6f2' })); m.position.set(0.62, 1.4, 0.005); g.add(m);
-        const roll = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.1, 10), mat('#fff')); roll.rotation.z = Math.PI / 2; roll.position.set(-0.6, 0.7, 0.2); g.add(roll);
+        const porcelain=new T.MeshPhongMaterial({color:0xfffdfa,specular:0x777777});
+        cyl(.145,.32,porcelain,0,0,.32,g,.164);
+        cyl(.194,.16,porcelain,0,.245,.35,g,.139).scale.z=1.28;
+        cyl(.145,.01,'#76878b',0,.405,.35,g).scale.z=1.26;
+        const seat=ring(.17,.032,'#fff',0,.426,.35,g);seat.rotation.x=Math.PI/2;seat.scale.y=1.26;
+        box(.39,.55,.18,porcelain,0,.28,.09,g,.038);
+        box(.402,.038,.19,porcelain,0,.822,.095,g,.016);
+        cyl(.03,.01,steel,0,.86,.1,g);
+        box(.51,.73,.4,wood,.62,.06,.22,g,.012);
+        box(.55,.042,.46,stone,.62,.79,.23,g,.012);
+        cyl(.179,.107,porcelain,.62,.832,.26,g,.124).scale.z=.81;
+        cyl(.15,.004,'#acc4ca',.62,.939,.26,g).scale.z=.8;
+        pipe([[.62,.83,.07],[.62,1.08,.07],[.62,1.08,.19],[.62,1.04,.2]],.016,steel,g);
+        cyl(.25,.025,brass,.62,1.38,.025,g).rotation.x=Math.PI/2;
+        cyl(.232,.02,'#aad0da',.62,1.382,.042,g).rotation.x=Math.PI/2;
+        box(.18,.024,.22,brass,-.59,.77,.11,g);
+        for(const a of [-1,1])box(.014,.093,.149,steel,-.59+a*.068,.68,.115,g);
+        cyl(.069,.123,'#fff',-.59,.62,.14,g).rotation.z=Math.PI/2;
+        box(.48,.026,.13,wood,-.6,1.43,.065,g);
+        for(let j=0;j<3;j++)soft(.34,.064,.14,i?'#c38286':'#88a4ac',-.6,1.456+.064*j,.074,g);
+        box(1.87,1.22,.02,finish('tile',i?'#ccb7ab':'#7eaca9'),0,0,.002,g);
         collide(x - 0.25, x + 0.85, 0, 0.6);
       });
 
       // ---- corridor ----
-      box(0.1, 2.05, 0.95, '#c98b6b', 6.08, 0, 2.75);                       // front door
+      box(0.1, 2.05, 0.95, dark, 6.08, 0, 2.75);                       // front door
+      for(const y of [.15,1.12])box(.04,.79,.69,wood,6.025,y,2.75,scene,.015);
+      cyl(.026,.05,brass,5.98,1.445,2.75).rotation.z=Math.PI/2;
+      for(const z of [2.236,3.257])box(.13,2.12,.071,dark,6.023,0,z);
+      box(.13,.07,1.09,dark,6.023,2.05,2.75);
+      box(1.05,.012,.82,linen,5.43,0,2.74);
+      box(1.22,.19,.05,wood,5.1,1.7,1.827);
+      for(const x of [4.9,5.3]){
+        box(.03,.16,.085,brass,x,1.651,1.875);
+        for(const a of [-1,1])soft(.106,.48,.099,x>5?'#8fa9c8':'#ff9fbd',x+a*.164,1.197,1.9).rotation.z=a*.24;
+      }
       obj.frontDoor = { x: 6.05, z: 2.75 };
       box(0.05, 0.05, 0.14, '#c0a050', 6.0, 1.0, 2.45);
       box(0.4, 0.5, 0.35, '#efe2d0', 5.85, 0, 2.02); collide(5.65, 6.1, 1.8, 2.2);  // shoe rack
-      [[5.3, 1.81], [4.9, 1.81]].forEach(([x, z]) => box(0.3, 0.6, 0.05, ['#8fa9c8', '#ff9fbd'][x > 5 ? 0 : 1], x, 1.1, z + 0.03)); // coats
-      picture(-1.5, 1.6, 3.29, Math.PI, 1); picture(1.0, 1.6, 1.81, 0, 5);
-      const runner = new T.Mesh(new T.PlaneGeometry(6, 0.8), mat('#e9c7d4')); runner.rotation.x = -Math.PI / 2; runner.position.set(1.5, 0.004, 2.55); add(runner);
+      [[5.3, 1.81], [4.9, 1.81]].forEach(([x, z]) => soft(0.3, 0.6, 0.12, ['#8fa9c8', '#ff9fbd'][x > 5 ? 0 : 1], x, 1.1, z + 0.03)); // coats
+      picture(-3.2, 1.6, 3.29, Math.PI, 1); picture(1.0, 1.6, 1.81, 0, 5);
+      box(6,.008,.8,finish('damask','#be826d'),1.5,0,2.55);
+      for(const z of [2.2,2.9])box(5.92,.002,.023,'#e3bf94',1.5,.008,z);
 
       // ---- kitchen (west part of the big room) ----
-      box(0.6, 0.9, 3.4, '#ffffff', -5.7, 0, 5.3); box(0.64, 0.04, 3.44, '#d8c3b0', -5.7, 0.9, 5.3); collide(-6.0, -5.38, 3.6, 7.0); // counter
-      box(0.3, 0.7, 3.4, '#ffffff', -5.85, 1.5, 5.3);                                                                                // wall cupboards
-      for (let i = 0; i < 5; i++) box(0.01, 0.6, 0.6, '#f0f0f0', -5.39, 0.15, 3.85 + i * 0.68);
+      box(.57,.88,3.4,dark,-5.7,0,5.3);
+      box(.66,.06,3.44,stone,-5.68,.88,5.3,scene,.014);
+      collide(-6,-5.38,3.6,7);
+      box(.28,.79,3.4,wood,-5.85,1.5,5.3);
+      box(.025,.56,3.4,finish('tile','#f0e2ca'),-5.984,.94,5.3);
+      for(let i=0;i<5;i++){
+        const z=3.94+i*.68;
+        for(const top of [false,true]){
+          const x=top?-5.7:-5.4,y=top?1.5:.092,m=top?'#f7edda':'#607e76';
+          box(.04,.78,.671,m,x,y,z,scene,.009);
+          box(.016,.65,.546,top?'#eee1c9':'#526f66',x+.021,y+.065,z,scene,.007);
+          box(.044,.018,.23,brass,x+.047,y+(top?.045:.726),z);
+        }
+      }
+      const strip=box(.026,.015,3.28,new T.MeshBasicMaterial(),-5.743,1.492,5.3);
+      obj.spots.push(strip);
+      for(const z of [3.8,5.25,5.44,6.73]){
+        cyl(.077,.19,linen,-5.851,.94,z);
+        cyl(.081,.022,wood,-5.851,1.13,z);
+      }
+      pipe([[-5.948,.94,6.1],[-5.948,1.26,6.1],[-5.772,1.29,6.1],[-5.731,1.19,6.1]],.019,brass);
       box(0.56, 0.02, 0.56, '#333', -5.7, 0.94, 4.4);                                                                                // stove
       [[-5.82, 4.27], [-5.58, 4.27], [-5.82, 4.53], [-5.58, 4.53]].forEach(([x, z]) => { const b = new T.Mesh(new T.CircleGeometry(0.08, 14), mat('#555')); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.962, z); add(b); });
       box(0.5, 0.25, 0.6, '#d0d0d0', -5.75, 1.7, 4.4);                                                                               // hood
       box(0.4, 0.02, 0.5, '#bcd7e0', -5.7, 0.93, 6.1);                                                                               // sink
+      box(.08,.07,.61,steel,-5.474,1.656,4.4,scene,.013);
+      box(.033,.331,.588,'#262b2c',-5.351,.185,4.4,scene,.015);
+      box(.051,.032,.486,steel,-5.32,.454,4.4);
+      for(const z of [4.23,4.39,4.55])cyl(.036,.054,steel,-5.35,.601,z).rotation.z=Math.PI/2;
+      for(const z of [5.06,5.29])box(.048,.36,.19,wood,-5.941,.94,z,scene,.022).rotation.z=.095;
       const pan = new T.Mesh(new T.CylinderGeometry(0.15, 0.13, 0.08, 16), mat('#e85d93')); pan.position.set(-5.7, 1.0, 4.27); add(pan);
+      box(.29,.032,.044,dark,-5.446,1.02,4.27,scene,.012);
+      ring(.149,.006,steel,-5.7,1.042,4.27).rotation.x=Math.PI/2;
       // fridge in the corner: the freezer is the bottom drawer
       box(0.7, 1.95, 0.75, '#e8f6f3', -5.62, 0, 7.75); collide(-6.0, -5.25, 7.35, 8.4);
       box(0.01, 0.01, 0.7, '#9fb8b3', -5.265, 0.75, 7.75);
-      box(0.03, 0.5, 0.04, '#9fb8b3', -5.25, 1.2, 7.5); box(0.03, 0.25, 0.04, '#9fb8b3', -5.25, 0.4, 7.5);
-      [['#ff8fb5', 1.5], ['#ffe066', 1.3], ['#8fe0cf', 1.6]].forEach(([c, y], i) => { const mg = new T.Mesh(new T.CircleGeometry(0.04, 10), mat(c)); mg.position.set(-5.264, y, 7.85 + i * 0.1); mg.rotation.y = Math.PI / 2; add(mg); });
+      box(0.03, 0.5, 0.04, '#9fb8b3', -5.238, 1.2, 7.5); box(0.03, 0.25, 0.04, '#9fb8b3', -5.238, 0.4, 7.5);
+      [['#ff8fb5', 1.5], ['#ffe066', 1.3], ['#8fe0cf', 1.6]].forEach(([c, y], i) => { const mg = new T.Mesh(new T.CircleGeometry(0.04, 10), mat(c)); mg.position.set(-5.248, y, 7.85 + i * 0.1); mg.rotation.y = Math.PI / 2; add(mg); });
+      for(const [h,y] of [[.66,.08],[1.18,.76]])box(.061,h,.74,'#d7e6dc',-5.28,y,7.75,scene,.025);
       obj.fridge = { x: -5.5, z: 7.75 };
       // dining table with four chairs
-      box(1.3, 0.05, 0.9, '#d9b48f', -3.7, 0.72, 5.5);
-      [[-4.25, 5.15], [-3.15, 5.15], [-4.25, 5.85], [-3.15, 5.85]].forEach(([x, z]) => box(0.05, 0.72, 0.05, '#b98', x, 0, z));
-      [[-3.7, 4.75, 0], [-3.7, 6.25, 0], [-4.6, 5.5, 1], [-2.8, 5.5, 1]].forEach(([x, z, r]) => { box(0.4, 0.05, 0.4, '#ffd6e5', x, 0.45, z); box(0.4, 0.45, 0.05, '#ffd6e5', x + (r ? (x < -3.7 ? -0.18 : 0.18) : 0), 0.5, z + (r ? 0 : (z < 5.5 ? -0.18 : 0.18))); });
+      box(1.3,.061,.9,wood,-3.7,.709,5.5,scene,.025);
+      legs(-3.7,5.5,1.12,.73,.71);
+      box(1.15,.095,.747,dark,-3.7,.615,5.5);
+      box(.34,.006,.88,linen,-3.7,.77,5.5);
+      for(const [x,z,r] of [[-3.7,4.75,Math.PI],[-3.7,6.25,0],[-4.6,5.5,-Math.PI/2],[-2.8,5.5,Math.PI/2]]){
+        const g=new T.Group();scene.add(g);g.position.set(x,0,z);g.rotation.y=r;
+        legs(0,0,.331,.325,.42,g);
+        box(.409,.058,.405,wood,0,.391,0,g,.017);
+        soft(.426,.073,.42,'#c6866e',0,.44,0,g);
+        for(const a of [-1,1])box(.04,.54,.04,dark,a*.17,.416,.198,g,.01).rotation.x=.095;
+        soft(.43,.285,.079,'#bb8167',0,.677,.216,g).rotation.x=.095;
+      }
+      cyl(.013,.65,brass,-3.7,2.05,5.5);
+      cyl(.106,.21,'#385048',-3.7,1.897,5.5,scene,.31);
+      const bulb=cyl(.29,.012,new T.MeshBasicMaterial(),-3.7,1.892,5.5);
+      obj.spots.push(bulb);
+      ring(.308,.009,brass,-3.7,1.9,5.5).rotation.x=Math.PI/2;
       collide(-4.8, -2.6, 4.55, 6.45);
-      const fruit = new T.Mesh(new T.SphereGeometry(0.12, 12, 8, 0, 6.3, 0, 1.6), mat('#ffffff')); fruit.rotation.x = Math.PI; fruit.position.set(-3.7, 0.86, 5.5); add(fruit);
-      [['#ff5a4f', -3.75, 5.45], ['#ffd23f', -3.62, 5.52], ['#7fdc9a', -3.7, 5.6]].forEach(([c, x, z]) => { const f = new T.Mesh(new T.SphereGeometry(0.05, 8, 8), mat(c)); f.position.set(x, 0.82, z); add(f); });
+      const fruit = new T.Mesh(new T.SphereGeometry(0.12, 12, 8, 0, 6.3, 0, 1.6), mat('#ffffff')); fruit.rotation.x = Math.PI; fruit.position.set(-3.7, 0.897, 5.5); add(fruit);
+      [['#ff5a4f', -3.75, 5.45], ['#ffd23f', -3.62, 5.52], ['#7fdc9a', -3.7, 5.6]].forEach(([c, x, z]) => { const f = new T.Mesh(new T.SphereGeometry(0.05, 8, 8), mat(c)); f.position.set(x, 0.896, z); add(f); });
 
+      for(const z of [5.24,5.76]){
+        cyl(.123,.014,'#fff8e4',-4.089,.771,z);
+        ring(.116,.006,brass,-4.089,.788,z).rotation.x=Math.PI/2;
+        cyl(.044,.094,'#efebdf',-3.416,.771,z);
+        ring(.028,.007,'#efebdf',-3.364,.819,z);
+        cyl(.038,.004,dark,-3.416,.863,z);
+      }
       // ---- living room (east part): sofa faces the big TV on the east wall ----
       const sofa = new T.Group(); sofa.position.set(-0.6, 0, 6.0); add(sofa);
-      box(0.9, 0.18, 2.1, '#b7a2d9', 0, 0.12, 0, sofa);     // seat base (on legs, you can crawl under)
-      box(0.85, 0.12, 2.0, '#c9b6ec', 0.05, 0.3, 0, sofa);  // cushions
-      box(0.22, 0.6, 2.1, '#b7a2d9', -0.34, 0.3, 0, sofa);  // back
-      box(0.9, 0.45, 0.18, '#b7a2d9', 0, 0.12, -1.05, sofa); box(0.9, 0.45, 0.18, '#b7a2d9', 0, 0.12, 1.05, sofa);
-      [[-0.4, -1.0], [0.4, -1.0], [-0.4, 1.0], [0.4, 1.0]].forEach(([x, z]) => box(0.05, 0.12, 0.05, '#6d5a7d', x, 0, z, sofa));
-      [[0.05, -0.5, '#ffb3cf'], [0.05, 0.5, '#a6e3ff']].forEach(([x, z, c]) => box(0.15, 0.32, 0.38, c, x - 0.15, 0.42, z, sofa));
-      collide(-1.05, -0.15, 4.85, 7.15);
-      const rug2 = new T.Mesh(new T.CircleGeometry(1.0, 32), mat('#f7d9e6')); rug2.rotation.x = -Math.PI / 2; rug2.position.set(0.7, 0.004, 6.0); add(rug2);
-      box(0.6, 0.35, 0.9, '#d9b48f', 0.6, 0, 6.0); collide(0.3, 0.9, 5.55, 6.45);                                      // coffee table
+      legs(0,0,.76,1.93,.15,sofa);
+      soft(.9,.18,2.1,'#667572',0,.12,0,sofa);
+      soft(.217,.61,2.1,'#64726d',-.34,.258,0,sofa);
+      for(const a of [-1,1]){
+        soft(.736,.153,.95,'#96a5a0',.09,.284,a*.478,sofa);
+        soft(.907,.446,.173,'#748b84',0,.131,a*1.044,sofa);
+        soft(.208,.53,.937,'#8da09a',-.189,.411,a*.478,sofa).rotation.z=.15;
+        const cushion=soft(.18,.37,.407,a===1?'#de9967':'#f1dfba',.002,.429,a*.7,sofa);
+        cushion.rotation.set(a*.21,0,.29);
+      }
+      obj.sofaBounds = { minX: -1.05, maxX: -.15, minZ: 4.85, maxZ: 7.15 };
+      colliders.push(obj.sofaBounds);
+      box(1.97,.012,2.94,linen,.431,0,6,scene,.005);
+      for(const a of [-1,1]){
+        box(.029,.002,2.8,'#976445',.431+a*.91,.012,6);
+        box(1.85,.002,.029,'#976445',.431,.012,6+a*1.388);
+      }
+      legs(.6,6,.472,.76,.32);
+      box(.6,.047,.9,wood,.6,.312,6,scene,.019);
+      box(.484,.026,.754,dark,.6,.117,6);
+      for(let i=0;i<3;i++)box(.204,.024,.285,toyCols[2+i],.578,.36+.024*i,6.181).rotation.y=i*.135;
+      collide(0.3, 0.9, 5.55, 6.45);                                      // coffee table
       // TV remote on the coffee table (Kefifi throws it if you lose the letters game)
       obj.remote = new T.Group(); obj.remoteHome = { x: 0.55, y: 0.36, z: 5.8 }; obj.remote.position.set(0.55, 0.36, 5.8); add(obj.remote);
       box(0.06, 0.025, 0.2, '#2b2b30', 0, 0, 0, obj.remote);
       [['#ff5a4f', 0.06], ['#7fdc9a', 0.02], ['#6fd3ff', -0.02]].forEach(([c, z]) => { const b = new T.Mesh(new T.CircleGeometry(0.008, 8), mat(c)); b.rotation.x = -Math.PI / 2; b.position.set(0, 0.026, z); obj.remote.add(b); });
-      box(0.45, 0.5, 1.6, '#f4f4f4', 1.75, 0, 6.0); collide(1.5, 2.0, 5.2, 6.8);                                        // TV stand
+      box(0.45, 0.5, 1.6, wood, 1.75, 0, 6.0); collide(1.5, 2.0, 5.2, 6.8);                                        // TV stand
+      for(let i=0;i<3;i++){
+        box(.026,.37,.516,'#efe5d4',1.521,.084,5.47+i*.53,scene,.009);
+        box(.034,.012,.134,brass,1.499,.354,5.47+i*.53);
+      }
+      box(.076,2.7,2.03,dark,1.961,0,6);
+      for(let i=0;i<32;i++)box(.036,2.7,.039,wood,1.912,0,5.037+i*.062);
       obj.tvMount = new T.Group(); obj.tvMount.position.set(1.8, 0.5, 6.0); obj.tvMount.rotation.y = -Math.PI / 2; add(obj.tvMount);
       obj.tv = new T.Group(); obj.tv.position.set(0, 0, 0); obj.tvMount.add(obj.tv);
       box(0.12, 0.06, 0.25, '#222', 0, 0, 0, obj.tv);
@@ -574,17 +677,51 @@ window.Room = (function () {
       picture(-1.2, 1.6, 8.39, Math.PI, 2); picture(1.99, 1.6, 4.3, -Math.PI / 2, 6);
     }
 
+    function landscape(x,y,z,angle,w){
+      const g=new T.Group();scene.add(g);g.position.set(x,y,z);g.rotation.y=angle;
+      box(w,.52*w,.044,dark,0,-.26*w,0,g);
+      box(w-.043,.52*w-.043,.02,'#fff6df',0,-.26*w+.0215,.019,g);
+      const map=canvasTex(768,360,(ctx,width,height)=>{
+        const grad=ctx.createLinearGradient(0,0,0,height);
+        grad.addColorStop(0,'#9bafb4');grad.addColorStop(.7,'#ffd7af');grad.addColorStop(1,'#eee2bf');
+        ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
+        ctx.fillStyle='#ffefd2';ctx.beginPath();ctx.arc(513,132,52,0,7);ctx.fill();
+        ['#c5a491','#aa7d67','#6a8179','#354d48'].forEach((col,i)=>{
+          ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,height);
+          for(let u=0;u<=width;u++)ctx.lineTo(u,147+i*53+43*Math.sin(u/127+z+i)+13*Math.cos(u/43+i)+5*Math.sin(u/15)+2*Math.cos(u));
+          ctx.lineTo(width,height);ctx.fill();
+        });
+        ctx.fillStyle='#273b38';
+        for(let i=0;i<62;i++){
+          const a=(i*79)%768,h=22+((17*i)%112)*Math.abs(a-420)/420;
+          ctx.beginPath();ctx.moveTo(a-12,360);ctx.lineTo(a,340-h);ctx.lineTo(a+12,360);ctx.fill();
+        }
+      });
+      put(new T.PlaneGeometry(w-.15,w*.52-.15),new T.MeshLambertMaterial({map}),0,0,.031,g);
+    }
     function lamp(x, y, z) {
       const b = new T.Mesh(new T.CylinderGeometry(0.06, 0.08, 0.2, 10), mat('#fff3e0')); b.position.set(x, y + 0.1, z); add(b);
+      cyl(.09,.022,brass,x,y,z);
+      cyl(.018,.19,brass,x,y+.066,z);
+      ring(.15,.006,brass,x,y+.2,z).rotation.x=Math.PI/2;
       const s = new T.Mesh(new T.CylinderGeometry(0.1, 0.15, 0.18, 12, 1, true), mat('#ffe9c7', { side: T.DoubleSide })); s.position.set(x, y + 0.29, z); add(s);
     }
     function plantPot(x, z) {
       const p = new T.Mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 12), mat('#e8a87c')); p.position.set(x, 0.15, z); add(p);
-      for (let i = 0; i < 5; i++) { const l = new T.Mesh(new T.SphereGeometry(0.13, 8, 6), mat('#6cc25a')); l.position.set(x + Math.cos(i * 1.3) * 0.1, 0.45 + i * 0.06, z + Math.sin(i * 1.3) * 0.1); l.scale.y = 1.4; add(l); }
+      cyl(.15,.024,dark,x,.28,z);
+      for(let i=0;i<15;i++){
+        const a=i*2.4,h=.46+i*.035,dx=.147*Math.cos(a),dz=.147*Math.sin(a);
+        pipe([[x,.283,z],[x+dx*.42,h*.79,z+dz*.42],[x+dx,h,z+dz]],.005,'#455c30');
+        const leaf=put(new T.SphereGeometry(1,10,7),['#476734','#7b914a','#32543a'][i%3],x+dx,h,z+dz);
+        leaf.scale.set(.068,.155,.018);leaf.rotation.set(.85,Math.PI/2-a,0,'YXZ');
+      }
       collide(x - 0.18, x + 0.18, z - 0.18, z + 0.18);
     }
     function picture(x, y, z, ry, i) {
-      const f = new T.Mesh(new T.PlaneGeometry(0.5, 0.62), new T.MeshLambertMaterial({ map: posterTex(i) })); f.position.set(x, y, z); f.rotation.y = ry; add(f);
+      const frame=new T.Group();scene.add(frame);frame.position.set(x,y,z);frame.rotation.y=ry;
+      box(.635,.755,.028,wood,0,-.377,0,frame);
+      box(.598,.716,.011,'#fffaf0',0,-.358,.016,frame);
+      const f = new T.Mesh(new T.PlaneGeometry(0.5, 0.62), new T.MeshLambertMaterial({ map: posterTex(i) })); f.position.z=.023;frame.add(f);
     }
     // window on a wall: (x or z of the wall line, position along it, rotation of the inside face)
     function windowOn(a, b, ry, sky, curtains) {
@@ -594,9 +731,7 @@ window.Room = (function () {
       const glass = new T.Mesh(new T.PlaneGeometry(1.2, 1.3), new T.MeshBasicMaterial({ color: sky })); glass.position.y = 1.55; g.add(glass);
       obj.extraWindows.push(glass);
       box(1.26, 0.05, 0.06, '#ffffff', 0, 0.88, 0.02, g); box(1.26, 0.05, 0.06, '#ffffff', 0, 2.2, 0.02, g); box(0.05, 1.3, 0.06, '#ffffff', 0, 0.9, 0.02, g);
-      if (curtains) for (let i = 0; i < 7; i++) [-0.62, 0.62].forEach(cx => {
-        const c = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 2.4, 8), mat('#9fb6d9')); c.position.set(cx + (i - 3) * 0.045, 1.2, 0.12 + (i % 2) * 0.03); g.add(c);
-      });
+      windowDress(a,b,ry,curtains?'#9b795d':'#899993',1.2);
     }
 
     function plush(parent, x, y, z, color, s, isCow) {
@@ -605,8 +740,14 @@ window.Room = (function () {
       const hd = new T.Mesh(new T.SphereGeometry(s * .8, 12, 10), mat(color)); hd.position.y = s * 2.3; g.add(hd);
       [-1, 1].forEach(side => { const e = new T.Mesh(new T.SphereGeometry(s * .3, 8, 6), mat(isCow ? '#2f2a2e' : color)); e.position.set(side * s * .55, s * 2.9, 0); g.add(e); });
       [-1, 1].forEach(side => { const e = new T.Mesh(new T.SphereGeometry(s * .09, 6, 6), mat('#2b2328')); e.position.set(side * s * .3, s * 2.35, s * .7); g.add(e); });
+      const nose=put(new T.SphereGeometry(s*.32,12,8),'#f7c3bb',0,s*2.06,s*.733,g);
+      nose.scale.set(1,.72,.56);
+      for(const a of [-1,1]){
+        put(new T.SphereGeometry(s*.055,6,6),'#4a2d32',a*s*.108,s*2.1,s*.9,g);
+        put(new T.SphereGeometry(s*.36,8,6),color,a*s*.65,s*.47,s*.61,g);
+      }
       if (isCow) { const sp = new T.Mesh(new T.SphereGeometry(s * .35, 8, 6), mat('#2f2a2e')); sp.position.set(s * .5, s * 1.1, s * .5); sp.scale.z = .4; g.add(sp); }
-      g.rotation.y = (x * 7 + z * 3) % 1.2 - .6;
+      g.rotation.y = (x < 0 ? .42 : -.23) + Math.sin(x*7+z*3)*.33;
       return g;
     }
 

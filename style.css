@@ -26,8 +26,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1420; col
 .col { display: flex; flex-direction: column; gap: calc(var(--u) * .8); align-items: stretch; }
 .small { font-size: calc(var(--u) * .95); opacity: .85; }
 .sub { font-size: calc(var(--u) * 1.15); }
-.startcard { display: flex; align-items: center; gap: calc(var(--u) * 1.5); }
-#startKef { height: min(70vh, 520px); filter: drop-shadow(0 8px 10px rgba(0,0,0,.25)); animation: bob 2.4s ease-in-out infinite; }
+.startcard { display: flex; align-items: center; gap: calc(var(--u) * 1.5);
+  background: linear-gradient(100deg, transparent 12%, #ffeff7 46%, #e4faf6),
+    radial-gradient(circle, #ffdce9 26%, transparent 28%) 0 0 / 46px 46px,
+    radial-gradient(circle, #ffdce9 26%, transparent 28%) 23px 23px / 46px 46px, #fffafb;
+}
+#startKef { height: min(70vh, 520px); width: auto; max-width: 35vw; object-fit: contain; filter: drop-shadow(0 5px 6px #a3366538); animation: bob 2.4s ease-in-out infinite; }
 .startcol { max-width: 560px; }
 .endings { margin-top: calc(var(--u) * .6); font-size: calc(var(--u) * .95); }
 #endList { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
@@ -43,6 +47,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1420; col
 #crosshair { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(90,53,80,.6); z-index: 5; pointer-events: none; }
 #prompt { position: fixed; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); background: rgba(90,53,80,.85); color: #fff;
   padding: 6px 14px; border-radius: 12px; font-size: calc(var(--u) * 1.05); white-space: nowrap; z-index: 6; pointer-events: none; }
+#prompt.talk { top: auto; bottom: max(42px, 8vh); }
 #prompt b { background: var(--lemon); color: var(--plum); border-radius: 6px; padding: 0 7px; margin-right: 6px; }
 #toast { position: fixed; left: 50%; top: calc(var(--u) * 4); transform: translateX(-50%) translateY(-10px); opacity: 0; transition: opacity .25s, transform .25s;
   background: var(--lemon); border: 3px solid #fff; border-radius: 14px; padding: 6px 14px; font-weight: bold; z-index: 11; font-size: calc(var(--u) * 1); pointer-events: none; }
@@ -77,7 +82,12 @@ body.touch #joy { display: block; }
 
 /* ---------- dialog (visual novel) ---------- */
 #dialog { position: fixed; inset: 0; z-index: 20; cursor: pointer; }
-#dlgPortrait { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: 96vh; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); animation: pop .25s ease-out; }
+#dialog.with-portrait {
+  background: linear-gradient(0deg, #46203b80, #50314430);
+  backdrop-filter: blur(5px);
+}
+#dlgPortrait { position: absolute; left: 50%; top: 3vh; transform: translateX(-50%); height: min(81vh, 99vw);
+  mask-image: linear-gradient(black 88%, transparent); filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); animation: pop .25s ease-out; }
 @keyframes pop { from { transform: translateX(-50%) translateY(20px) scale(.97); opacity: .3; } }
 #dialog .box { position: absolute; left: 50%; bottom: calc(var(--u) * 1); transform: translateX(-50%); width: min(980px, 92vw); min-height: 23vh;
   background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(223,248,241,.95)); border: 4px solid #fff; border-radius: 22px;
@@ -108,7 +118,9 @@ body.touch #joy { display: block; }
 
 /* dance */
 .dance-stage { flex: 1; width: 100%; display: flex; justify-content: center; align-items: stretch; gap: 4vw; position: relative; min-height: 0; }
-.dance-kef { height: 100%; max-height: 62vh; align-self: center; transition: transform .12s; filter: drop-shadow(0 8px 10px rgba(0,0,0,.25)); }
+#game.dancing { background: radial-gradient(circle at 50% 30%, #fff0f8, #ffd6e5 60%, #dff8f1); }
+#mg.mg-dance { background: transparent; }
+.dance-kef { height: 100%; aspect-ratio: .68; max-height: 62vh; max-width: 39vw; align-self: center; }
 .dance-board { display: flex; gap: 10px; height: 100%; }
 .lane { position: relative; width: clamp(44px, 7vw, 80px); background: rgba(255,255,255,.5); border-radius: 16px; overflow: hidden; }
 .target { position: absolute; top: 6px; left: 4px; right: 4px; aspect-ratio: 1; border: 4px dashed; border-radius: 14px; display: flex; align-items: center; justify-content: center;
@@ -154,19 +166,30 @@ body.touch #joy { display: block; }
 .letter:active { transform: translateY(3px); }
 
 /* ---------- screamer, smoke, fade ---------- */
-#screamer { position: fixed; inset: 0; z-index: 60; background: #000; animation: flash .09s steps(3) infinite; overflow: hidden; }
-/* the face sits at ~36% of the picture height: blow it up to 300vh and shift it so the face lands mid-screen.
-   It rushes at you from far away, then shakes and flickers. */
-#screamer .face { position: absolute; inset: 0; background-repeat: no-repeat; background-size: auto 300vh; background-position: center -58vh;
-  animation: rush .18s ease-in, scare .06s .18s infinite; }
-#screamer::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,0,0,.25) 0 3px, transparent 3px 7px);
-  mix-blend-mode: multiply; animation: glitch .1s steps(2) infinite; }
-@keyframes rush { from { transform: scale(.25); filter: brightness(2.5) contrast(2); } to { transform: scale(1.12); } }
-@keyframes scare { 0% { transform: scale(1.12) translate(0, 0); filter: contrast(1.6) saturate(1.8); }
-  25% { transform: scale(1.2) translate(-2.5%, 1.5%); } 50% { transform: scale(1.1) translate(2.5%, -1%); filter: contrast(2.2) saturate(2.5) hue-rotate(-15deg); }
-  75% { transform: scale(1.22) translate(1%, 2.5%); filter: invert(1) contrast(1.5); } }
-@keyframes glitch { 50% { transform: translateY(4px); opacity: .6; } }
-@keyframes flash { 0% { background: #000; } 33% { background: #8a0000; } 66% { background: #ffffff; } }
+#screamer { position: fixed; inset: 0; z-index: 60; background: #070008; overflow: hidden; }
+#screamer .face { position: absolute; inset: 0; display: grid; place-items: center;
+  transform-origin: 53% 46%; animation: rush .18s ease-in both, scare .29s .18s linear infinite; }
+#screamer img { position: absolute; height: 100%; width: auto; max-width: none; }
+#screamer::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 52% 49%, transparent 42%, #29001140 69%, #050006db 100%),
+    repeating-linear-gradient(0deg, #18000d1a 0 1px, transparent 1px 4px); }
+@media (min-aspect-ratio: 16/9) {
+  #screamer img { mask-image: linear-gradient(90deg, transparent, black 12% 88%, transparent); }
+}
+@keyframes rush {
+  from { transform: scale(.28) rotate(-8deg); filter: brightness(.25); }
+  to { transform: scale(1.09); filter: brightness(1); }
+}
+@keyframes scare {
+  0%, 100% { transform: scale(1.09); }
+  19% { transform: scale(1.06) translate(-1.3%, .7%) rotate(-1deg); }
+  37% { transform: scale(1.1) translate(.8%, -.7%); }
+  64% { transform: scale(1.07) translate(-.5%, -.9%) rotate(.8deg); }
+  83% { transform: scale(1.08) translate(1%, .8%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #screamer .face { animation: none; }
+}
 #smoke { position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 1s;
   background: radial-gradient(circle at 70% 70%, rgba(255,120,40,.35), transparent 50%), radial-gradient(circle at 30% 20%, rgba(60,50,50,.8), rgba(30,20,20,.4)); }
 #fade { position: fixed; inset: 0; z-index: 40; background: #000; opacity: 0; pointer-events: none; transition: opacity 1s; display: flex; align-items: center; justify-content: center; }
@@ -235,9 +258,10 @@ body.touch .padbtn { width: 68px; height: 68px; }
   .card h2 { font-size: 20px; }
 
   /* dialog: Кэфифи on the left, the text box on the right */
-  #dlgPortrait { left: calc(var(--sl) + 2vw); transform: none; height: 94vh; }
+  #dialog { --portrait-size: min(94vh, 44vw); }
+  #dlgPortrait { left: var(--sl); top: auto; bottom: 0; transform: none; height: var(--portrait-size); mask-image: none; }
   @keyframes pop { from { transform: translateY(20px) scale(.97); opacity: .3; } }
-  #dialog .box { left: auto; right: calc(var(--sr) + 10px); transform: none; width: calc(100vw - var(--sl) - var(--sr) - 36vh - 30px); min-height: 0;
+  #dialog .box { left: auto; right: calc(var(--sr) + 10px); transform: none; width: calc(100vw - var(--sl) - var(--sr) - var(--portrait-size) - 22px); min-height: 0;
     bottom: calc(var(--sb) + 10px); padding: 16px 14px 10px; border-radius: 18px; }
   #dlgName { font-size: 15px; top: -14px; padding: 2px 14px; }
   #dlgText { font-size: 16px; min-height: 0; }
@@ -246,3 +270,29 @@ body.touch .padbtn { width: 68px; height: 68px; }
   #mg { padding: 6px calc(var(--sr) + 6px) calc(var(--sb) + 6px) calc(var(--sl) + 6px); }
   .mg-title { font-size: 12px; padding: 4px 12px; }
 }
+
+/* Brushing stage, projected onto the same rectangle as the 3D coat. */
+#game.grooming {
+  background: radial-gradient(ellipse 32vh 4vh at 51% 84%,#ae596c66,transparent),
+    radial-gradient(ellipse 62vh 12vh at 50% 85%,#ffecd9 0 73%,#f7b19c 74% 77%,transparent 78%),
+    linear-gradient(#ffe1db,#fff6e9 74%,#f8b8b7 74%,#ffcdbd);
+}
+#mg.mg-cats { background:none; padding:0; touch-action:none; }
+.cat-header,.cat-tip { position:absolute; background:#fffaf6; font-size:clamp(14px,3.55vh,26px); font-weight:750;
+  border-radius:3vh; box-shadow:0 .6vh 0 #c4707a44; }
+.cat-header { top:3vh; display:flex; gap:4vh; align-items:center; padding:1.55vh 4vh 2.4vh; overflow:hidden; }
+.cat-header strong { color:#b44866; }
+.cat-header b,.cat-header time { font-variant-numeric:tabular-nums; color:#237466; }
+.cat-header time { min-width:4ch; }
+.cat-header i { position:absolute; inset:auto 0 0; height:1.2vh; background:#57baa3; transform-origin:left; transform:scaleX(var(--time-left)); }
+.cat-board { position:absolute; width:min(157.2327vh, 99vw); aspect-ratio:5 / 3.18; top:50%; transform:translateY(-50%); pointer-events:none; }
+.cat-tip { bottom:3.2vh; padding:1vh 4vh; }
+.burr { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; border-radius:50%; width:clamp(40px,11vh,78px); aspect-ratio:1;
+  background:#ffedaf; border:.65vh solid white; padding:.45vh; box-shadow:0 0 0 .45vh #e68136,0 .8vh 1.4vh #67290288; cursor:pointer; }
+.burr svg { display:block; width:100%; pointer-events:none; }
+.burr:hover { background:#fff9dd; }
+.cat-claws { display:none; }
+.scratched .cat-claws { display:block; position:absolute; width:26vh; height:68vh; top:17%; transform:skew(-32deg);
+  background:linear-gradient(90deg,transparent 9%,#b3294a 10% 16%,transparent 17% 45%,#b3294a 46% 52%,transparent 53% 80%,#b3294a 81% 87%,transparent 88%);
+  clip-path:polygon(0 0,100% 14%,86% 100%,8% 87%); animation:cat-claw .38s ease-out both; }
+@keyframes cat-claw { from { opacity:0; transform:translate(25%,-25%) skew(-32deg); } to {opacity:.85;} }

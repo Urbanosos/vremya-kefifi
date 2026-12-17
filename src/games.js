@@ -7,17 +7,25 @@ window.Mini = (function () {
 
   function init() { el = document.getElementById('mg'); }
 
+  function reset() {
+    Cats.reset();
+    game = finishing = onEnd = null;
+    el.replaceChildren();
+    el.className = 'hidden';
+  }
+
   function start(name, cb) {
     onEnd = cb;
     el.innerHTML = ''; el.className = 'mg-' + name; el.classList.remove('hidden');
-    game = { dance: Dance, cook: Cook, letters: Letters }[name];
-    game.start();
+    game = { dance: Dance, cook: Cook, cats: Cats, letters: Letters }[name];
+    if(game===Cats) Cats.start(el,finish); else game.start();
     if (name === 'letters') Sfx.loopClip('letters', CFG.sound.lettersLoop);
     Game.event('mini_start', { name });
   }
 
   function finish(win, info) {
-    const g = game; game = null;
+    if (game === Dance) Kefifi.setFace(win ? 'happy' : 'angry');
+    game = null;
     Sfx.stopLoop('letters');
     const card = document.createElement('div');
     card.className = 'mg-result ' + (win ? 'win' : 'lose');
@@ -25,7 +33,7 @@ window.Mini = (function () {
     el.appendChild(card);
     win ? Sfx.win() : Sfx.lose();
     let t = 0;
-    finishing = { left: 1.4, cb: () => { el.classList.add('hidden'); el.innerHTML = ''; const cb = onEnd; onEnd = null; cb && cb(win); } };
+    finishing = { left: 1.4, cb: () => { Cats.reset(); el.classList.add('hidden'); el.innerHTML = ''; const cb = onEnd; onEnd = null; cb && cb(win); } };
   }
   let finishing = null;
 
@@ -42,27 +50,26 @@ window.Mini = (function () {
 
   // ======================= DANCE =======================
   const LANES = [
-    { key: 'left', arrow: '←', codes: ['ArrowLeft', 'KeyA'], color: '#c78bff' },
-    { key: 'down', arrow: '↓', codes: ['ArrowDown', 'KeyS'], color: '#6fd3ff' },
-    { key: 'up', arrow: '↑', codes: ['ArrowUp', 'KeyW'], color: '#7fdc9a' },
-    { key: 'right', arrow: '→', codes: ['ArrowRight', 'KeyD'], color: '#ff7fa8' },
+    { arrow: '←', codes: ['ArrowLeft', 'KeyA'], color: '#c78bff' },
+    { arrow: '↓', codes: ['ArrowDown', 'KeyS'], color: '#6fd3ff' },
+    { arrow: '↑', codes: ['ArrowUp', 'KeyW'], color: '#7fdc9a' },
+    { arrow: '→', codes: ['ArrowRight', 'KeyD'], color: '#ff7fa8' },
   ];
   const Dance = {
     start() {
       const C = CFG.dance;
-      this.t = -1.0; this.beat = 60 / C.bpm; this.hits = 0; this.lastBeat = -1; this.pose = null; this.poseT = 0;
+      this.t = -1.0; this.beat = 60 / C.bpm; this.hits = 0; this.lastBeat = -1;
       this.notes = [];
       let lane = 0;
       for (let i = 0; i < C.notes; i++) {
         lane = Math.random() < 0.35 ? lane : Math.floor(Math.random() * 4);
-        this.notes.push({ time: 1.5 + i * this.beat, lane, state: 'wait', cued: false });
+        this.notes.push({ time: 1.5 + i * this.beat, lane, state: 'wait' });
       }
       this.end = this.notes[this.notes.length - 1].time + 1.0;
       h('div', 'mg-title', 'Танцуй с Кэфифи! Жми стрелку, когда она долетит до верхней рамки.');
       const stage = h('div', 'dance-stage');
-      this.kef = h('img', 'dance-kef', null, stage);
-      this.frames = (window.KEFIFI_DANCE && window.KEFIFI_DANCE.length) ? window.KEFIFI_DANCE : [window.KEFIFI_IMG.happy];
-      this.frame = -1;
+      this.kef = h('div', 'dance-kef', null, stage);
+      Kefifi.setDancing(true);
       const board = h('div', 'dance-board', null, stage);
       this.lanesEl = LANES.map(L => {
         const lane = h('div', 'lane', null, board);
@@ -108,20 +115,12 @@ window.Mini = (function () {
         const k = (n.time - this.t) / C.travel; // 1 = bottom, 0 = target line
         n.el.style.top = `calc(${(k * 100).toFixed(2)}% + 6px)`;
         n.el.style.display = k > 1.05 ? 'none' : 'block';
-        // she shows the move a bit before you press it
-        if (!n.cued && n.time - this.t < this.beat * 0.6) { n.cued = true; this.pose = LANES[n.lane].key; this.poseT = this.beat * 0.9; }
         if (this.t - n.time > C.good) { n.state = 'miss'; n.el.classList.add('missed'); setTimeout(() => n.el.remove(), 200); this.judge('Мимо', '#ff6b81'); }
         if (auto && !n.botDone && this.t >= n.time - 0.03) {
           n.botDone = true;
           if (Math.random() < CFG.bot.skill) this.press(n.lane);
         }
       }
-      this.poseT -= dt; if (this.poseT <= 0) this.pose = null;
-      // she dances like in the video; the animation speed follows the song tempo
-      const f = Math.floor(Math.max(0, this.t) * 6 * C.bpm / 100) % this.frames.length;
-      if (f !== this.frame) { this.frame = f; this.kef.src = this.frames[f]; }
-      const lean = { left: 'translateX(-6%)', right: 'translateX(6%)', up: 'translateY(-6%)', down: 'translateY(4%)' };
-      this.kef.style.transform = this.pose ? lean[this.pose] : '';
       if (this.t >= this.end) {
         const need = Math.ceil(this.notes.length * C.winShare);
         finish(this.hits >= need, `Совпадений: ${this.hits} из ${this.notes.length}`);
@@ -295,5 +294,7 @@ window.Mini = (function () {
     },
   };
 
-  return { init, start, update, key, active };
+  // The result card keeps the stage until the room is visible again.
+  const danceStage = () => active() && el.classList.contains('mg-dance') ? Dance.kef : null;
+  return { init, start, update, key, active, reset, danceStage };
 })();
